@@ -10,6 +10,8 @@ declare global {
     KeepAuth: {
       session: Session | null;
       preview: boolean;
+      hasAccess: boolean;
+      notice: string;
       sign: (mode: string, credentials: Credentials) => Promise<AuthResult>;
       saveLead: (lead: Lead) => Promise<AuthResult>;
       signOut: () => Promise<void>;
@@ -23,6 +25,8 @@ const missing = "O banco deste projeto ainda não está conectado.";
 window.KeepAuth = {
   session: null,
   preview: !supabase,
+  hasAccess: !supabase,
+  notice: "",
   async sign(mode, credentials) {
     if (!supabase) return { error: missing };
     if (mode === "sign-up") {
@@ -38,10 +42,17 @@ window.KeepAuth = {
     if (error) return { error: error.message };
     window.KeepAuth.session = data.session;
     if (!data.user?.email_confirmed_at) {
+      window.KeepAuth.hasAccess = false;
       return { confirm: "Confirme o e-mail para abrir o painel." };
     }
     const marked = await supabase.rpc("keep_mark_email_ok");
-    if (marked.error) return { error: marked.error.message };
+    if (marked.error) {
+      window.KeepAuth.hasAccess = false;
+      window.KeepAuth.notice = marked.error.message;
+      return { error: marked.error.message };
+    }
+    window.KeepAuth.hasAccess = true;
+    window.KeepAuth.notice = "";
     return {};
   },
   async saveLead(lead) {
@@ -56,6 +67,8 @@ window.KeepAuth = {
   async signOut() {
     if (supabase) await supabase.auth.signOut();
     window.KeepAuth.session = null;
+    window.KeepAuth.hasAccess = false;
+    window.KeepAuth.notice = "";
     location.assign("/");
   },
 };
@@ -64,8 +77,16 @@ async function start() {
   if (supabase) {
     const { data } = await supabase.auth.getSession();
     window.KeepAuth.session = data.session;
+    if (data.session?.user?.email_confirmed_at) {
+      const marked = await supabase.rpc("keep_mark_email_ok");
+      window.KeepAuth.hasAccess = !marked.error;
+      window.KeepAuth.notice = marked.error?.message || "";
+    } else {
+      window.KeepAuth.hasAccess = false;
+    }
     supabase.auth.onAuthStateChange((_event, session) => {
       window.KeepAuth.session = session;
+      window.KeepAuth.hasAccess = !!session?.user?.email_confirmed_at;
     });
   }
   window.KeepUI.route();
