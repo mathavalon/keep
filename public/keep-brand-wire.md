@@ -116,5 +116,5 @@ Não mantenha um Brand Heart global em memória. Sempre chame `getHeart(state.br
 
 ## 7. IDs canônicos
 
-- `ebookgpt`: ordem Hermes/EbookGPT.
+- `digest`: leitura leve (ex-Digest).
 - `editorial`: ritmo editorial inspirado em Carsales, com rótulos em PT-BR.

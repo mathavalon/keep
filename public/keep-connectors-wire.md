@@ -203,7 +203,7 @@ function buildKeepPublishPayload(){
   html:'<article>'+content+'</article>',
   templateId:heart&&heart.templateId
    ?heart.templateId
-   :(currentWorkspace().hermes?'ebookgpt':'editorial'),
+   :(currentWorkspace().hermes?'digest':'editorial'),
   language:'pt-BR',
   mode:config.mode,
   idempotencyKey:crypto.randomUUID

@@ -4,29 +4,41 @@
   var STORAGE_KEY = 'keep-ui-v1';
   var ADAPTERS = {
     wordpress: {
-      label: 'WordPress REST',
+      label: 'WordPress',
+      endpointHint: 'https://seusite.com/wp-json/keep/v1/publish',
       validate: function (endpoint) {
         return endpoint.pathname.replace(/\/+$/, '') === '/wp-json/keep/v1/publish'
           ? ''
           : 'No WordPress, use o endpoint /wp-json/keep/v1/publish.';
       },
-      simulate: function (config, payload) {
-        return simulatedResponse('wp', config, payload);
-      }
+      guide: [
+        'No WordPress, instale (ou peça ao time técnico) o plugin Keep Publish Bridge.',
+        'Em Ajustes → Keep Bridge, gere uma chave do site e guarde-a.',
+        'O endpoint fica em /wp-json/keep/v1/publish no domínio da marca.',
+        'Confirme que o site responde em HTTPS e que o Keep pode chamar esse URL.'
+      ]
     },
     'static-html': {
-      label: 'receptor de HTML estático',
+      label: 'HTML estático',
+      endpointHint: 'https://api.seusite.com/keep/publish',
       validate: function () { return ''; },
-      simulate: function (config, payload) {
-        return simulatedResponse('html', config, payload);
-      }
+      guide: [
+        'Crie um receptor HTTPS (Worker, função serverless ou API pequena).',
+        'O receptor valida o cabeçalho X-Keep-Site-Key e o payload JSON do Keep.',
+        'Grave o HTML (ou enfileire) e dispare o build do site.',
+        'Responda com { ok, url, remoteId } e trate idempotencyKey para não duplicar.'
+      ]
     },
     custom: {
-      label: 'endpoint HTTP customizado',
+      label: 'HTTP customizado',
+      endpointHint: 'https://api.seusite.com/cms/keep-publish',
       validate: function () { return ''; },
-      simulate: function (config, payload) {
-        return simulatedResponse('custom', config, payload);
-      }
+      guide: [
+        'Exponha um endpoint HTTPS no CMS ou middleware da marca.',
+        'Receba POST JSON com X-Keep-Site-Key e o contrato Keep (v, slug, title, html…).',
+        'Traduza draft/publish e os campos para o formato interno do CMS.',
+        'Devolva { ok, url, remoteId } sem mudar o contrato do Keep.'
+      ]
     }
   };
   var STACKS = Object.keys(ADAPTERS);
@@ -34,8 +46,8 @@
   var STATUSES = ['connected', 'pending', 'error'];
   var DEFAULTS = {
     stack: 'wordpress',
-    endpoint: 'https://seusite.com/wp-json/keep/v1/publish',
-    siteKey: 'demo-key',
+    endpoint: '',
+    siteKey: '',
     mode: 'draft',
     status: 'pending'
   };
@@ -119,12 +131,6 @@
     return copyConfig(normalized);
   }
 
-  function delay(milliseconds) {
-    return new Promise(function (resolve) {
-      window.setTimeout(resolve, milliseconds);
-    });
-  }
-
   function inspectConfig(config) {
     if (!config) return 'Salve a configuração antes de testar.';
     if (!config.endpoint) return 'Informe o endpoint HTTPS do site.';
@@ -143,10 +149,39 @@
     return ADAPTERS[config.stack].validate(endpoint);
   }
 
+  function parseJsonSafe(response) {
+    return response.text().then(function (text) {
+      if (!text) return {};
+      try {
+        return JSON.parse(text);
+      } catch (error) {
+        return { ok: false, error: 'O receptor não devolveu JSON válido.' };
+      }
+    });
+  }
+
+  function postToBridge(config, body) {
+    return fetch(config.endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-Keep-Site-Key': config.siteKey
+      },
+      body: JSON.stringify(body)
+    });
+  }
+
+  function networkErrorMessage(error) {
+    var detail = error && error.message ? String(error.message) : '';
+    if (/Failed to fetch|NetworkError|Load failed|CORS/i.test(detail)) {
+      return 'Não foi possível alcançar o endpoint. Confira HTTPS, se o bridge está ativo e se o site permite a origem do Keep (CORS).';
+    }
+    return detail || 'Falha de rede ao falar com o bridge.';
+  }
+
   async function testConnection(workspaceName) {
     var key = workspaceKey(workspaceName);
-    await delay(650);
-
     var config = getConfig(key);
     var problem = inspectConfig(config);
     if (problem) {
@@ -154,11 +189,26 @@
       return { ok: false, message: problem };
     }
 
-    saveConfig(key, Object.assign({}, config, { status: 'connected' }));
-    return {
-      ok: true,
-      message: 'Conexão simulada com ' + ADAPTERS[config.stack].label + ' concluída.'
-    };
+    try {
+      // Probe: versão inválida. 401 = chave errada; 400/ok = receptor alcançado.
+      var response = await postToBridge(config, { v: 0, probe: true, workspace: key });
+      if (response.status === 401 || response.status === 403) {
+        saveConfig(key, Object.assign({}, config, { status: 'error' }));
+        return { ok: false, message: 'Chave do site rejeitada pelo receptor.' };
+      }
+      if (response.status >= 500) {
+        saveConfig(key, Object.assign({}, config, { status: 'error' }));
+        return { ok: false, message: 'O receptor respondeu com erro de servidor (' + response.status + ').' };
+      }
+      saveConfig(key, Object.assign({}, config, { status: 'connected' }));
+      return {
+        ok: true,
+        message: 'Conexão confirmada com ' + ADAPTERS[config.stack].label + '.'
+      };
+    } catch (error) {
+      saveConfig(key, Object.assign({}, config, { status: 'error' }));
+      return { ok: false, message: networkErrorMessage(error) };
+    }
   }
 
   function copyPayload(payload) {
@@ -209,14 +259,6 @@
     }
   }
 
-  function simulatedResponse(prefix, config, payload) {
-    return {
-      ok: true,
-      url: publicUrl(config, payload),
-      remoteId: prefix + '-demo-' + payload.idempotencyKey
-    };
-  }
-
   async function publish(workspaceName, payload) {
     var key = workspaceKey(workspaceName);
     var config = getConfig(key);
@@ -233,18 +275,41 @@
       return { ok: false, error: 'O workspace do payload não corresponde ao workspace ativo.' };
     }
 
-    await delay(800);
+    try {
+      var response = await postToBridge(config, normalizedPayload);
+      var body = await parseJsonSafe(response);
 
-    var response = ADAPTERS[config.stack].simulate(config, normalizedPayload);
-    var state = readState();
-    state.lastPublish = {
-      workspace: key,
-      payload: normalizedPayload,
-      response: response,
-      publishedAt: new Date().toISOString()
-    };
-    writeState(state);
-    return response;
+      if (response.status === 401 || response.status === 403) {
+        saveConfig(key, Object.assign({}, config, { status: 'error' }));
+        return { ok: false, error: 'Chave do site rejeitada pelo receptor.' };
+      }
+      if (!response.ok || body.ok === false) {
+        return {
+          ok: false,
+          error: (body && body.error) || ('O receptor respondeu ' + response.status + '.')
+        };
+      }
+
+      var result = {
+        ok: true,
+        url: body.url || publicUrl(config, normalizedPayload),
+        remoteId: body.remoteId ? String(body.remoteId) : undefined
+      };
+      var state = readState();
+      state.lastPublish = {
+        workspace: key,
+        payload: normalizedPayload,
+        response: result,
+        publishedAt: new Date().toISOString()
+      };
+      writeState(state);
+      if (config.status !== 'connected') {
+        saveConfig(key, Object.assign({}, config, { status: 'connected' }));
+      }
+      return result;
+    } catch (error) {
+      return { ok: false, error: networkErrorMessage(error) };
+    }
   }
 
   function escapeHtml(value) {
@@ -264,44 +329,138 @@
       label + '</option>';
   }
 
+  function guideList(stack) {
+    var steps = (ADAPTERS[stack] && ADAPTERS[stack].guide) || [];
+    return '<ol class="keep-bridge-guide">' + steps.map(function (step) {
+      return '<li>' + escapeHtml(step) + '</li>';
+    }).join('') + '</ol>';
+  }
+
+  function stepDots(active) {
+    return '<div class="keep-bridge-dots" aria-hidden="true">' +
+      [1, 2, 3].map(function (n) {
+        return '<span class="' + (n === active ? 'is-active' : (n < active ? 'is-done' : '')) + '"></span>';
+      }).join('') +
+      '</div>';
+  }
+
   function renderSetup(workspaceName) {
     var key = workspaceKey(workspaceName);
     var saved = getConfig(key);
     var config = saved || DEFAULTS;
+    var endpointValue = config.endpoint || (ADAPTERS[config.stack] && ADAPTERS[config.stack].endpointHint) || '';
     var statusCopy = {
-      connected: 'Conexão simulada pronta',
-      pending: 'Configuração ainda não testada',
-      error: 'Revise os dados da conexão'
+      connected: 'Conectado e pronto para publicar',
+      pending: 'Preencha os dados e teste a conexão',
+      error: 'Revise endpoint, chave ou CORS no site'
     };
+    var startStep = saved && saved.endpoint && saved.siteKey ? 3 : 1;
 
-    return '<form class="keep-connector-setup" data-keep-connector-form data-workspace="' +
-      escapeHtml(key) + '">' +
-      '<p>Escolha a stack e informe onde o Keep entregaria o mesmo payload de publicação.</p>' +
-      '<div class="form-grid">' +
-      '<label class="field"><span>Stack do site</span><select name="stack">' +
+    return '<form class="keep-connector-setup keep-bridge-wizard" data-keep-connector-form data-workspace="' +
+      escapeHtml(key) + '" data-bridge-step="' + startStep + '">' +
+      stepDots(startStep) +
+      '<div class="keep-bridge-panel" data-bridge-panel="1"' + (startStep === 1 ? '' : ' hidden') + '>' +
+      '<p class="keep-bridge-lead">Passo 1 · Onde o artigo deve chegar?</p>' +
+      '<p>Escolha a stack do site desta marca. O Keep envia o mesmo contrato; o receptor no site faz a adaptação.</p>' +
+      '<label class="field"><span>Stack do site</span><select name="stack" data-keep-bridge-stack>' +
       option('wordpress', 'WordPress', config.stack) +
       option('static-html', 'HTML estático', config.stack) +
       option('custom', 'HTTP customizado', config.stack) +
       '</select></label>' +
-      '<label class="field"><span>Modo padrão</span><select name="mode">' +
+      '<label class="field"><span>Modo padrão ao publicar</span><select name="mode">' +
       option('draft', 'Salvar como rascunho', config.mode) +
-      option('publish', 'Publicar', config.mode) +
-      '</select></label>' +
+      option('publish', 'Publicar na hora', config.mode) +
+      '</select><small>Rascunho é o padrão seguro até você confiar no fluxo.</small></label>' +
       '</div>' +
+      '<div class="keep-bridge-panel" data-bridge-panel="2"' + (startStep === 2 ? '' : ' hidden') + '>' +
+      '<p class="keep-bridge-lead">Passo 2 · Prepare o site</p>' +
+      '<p data-keep-bridge-stack-label>Siga estes passos no receptor <strong>' +
+      escapeHtml(ADAPTERS[config.stack].label) + '</strong> antes de colar endpoint e chave.</p>' +
+      '<div data-keep-bridge-guide>' + guideList(config.stack) + '</div>' +
+      '<div class="modal-note">A chave fica só no servidor do site. No Keep você cola a mesma chave para autenticar o envio.</div>' +
+      '</div>' +
+      '<div class="keep-bridge-panel" data-bridge-panel="3"' + (startStep === 3 ? '' : ' hidden') + '>' +
+      '<p class="keep-bridge-lead">Passo 3 · Conectar</p>' +
+      '<p>Informe o endpoint HTTPS e a chave gerada no site. Depois teste — o Keep fala de verdade com o receptor.</p>' +
       '<label class="field"><span>Endpoint HTTPS</span><input name="endpoint" type="url" required ' +
-      'value="' + escapeHtml(config.endpoint) + '" placeholder="https://seusite.com/wp-json/keep/v1/publish">' +
-      '<small>WordPress usa /wp-json/keep/v1/publish. Outras stacks usam o endpoint informado.</small></label>' +
-      '<label class="field"><span>Chave do site</span><input name="siteKey" type="text" required ' +
-      'value="' + escapeHtml(config.siteKey) + '" autocomplete="off">' +
-      '<small>Na demonstração, use demo-key. Nenhuma credencial real é enviada.</small></label>' +
+      'value="' + escapeHtml(endpointValue) + '" placeholder="' +
+      escapeHtml(ADAPTERS[config.stack].endpointHint) + '" data-keep-bridge-endpoint>' +
+      '<small>WordPress: /wp-json/keep/v1/publish. Outras stacks: o URL do seu receptor.</small></label>' +
+      '<label class="field"><span>Chave do site</span><input name="siteKey" type="password" required ' +
+      'value="' + escapeHtml(config.siteKey) + '" autocomplete="off" placeholder="Cole a chave gerada no site">' +
+      '<small>Enviada no cabeçalho X-Keep-Site-Key em cada publicação.</small></label>' +
       '<input name="status" type="hidden" value="' + escapeHtml(config.status) + '">' +
       '<div class="modal-note" data-keep-connector-status role="status">' +
       statusCopy[config.status] + '.</div>' +
+      '</div>' +
       '<div class="keep-connector-actions">' +
-      '<button class="btn secondary" type="button" data-keep-connector-test>Testar conexão</button>' +
-      '<button class="btn" type="submit">Salvar conexão</button>' +
+      '<button class="btn secondary" type="button" data-keep-bridge-back' +
+      (startStep === 1 ? ' hidden' : '') + '>Voltar</button>' +
+      '<button class="btn secondary" type="button" data-keep-connector-test' +
+      (startStep === 3 ? '' : ' hidden') + '>Testar conexão</button>' +
+      '<button class="btn" type="button" data-keep-bridge-next' +
+      (startStep === 3 ? ' hidden' : '') + '>Continuar</button>' +
+      '<button class="btn" type="submit" data-keep-bridge-save' +
+      (startStep === 3 ? '' : ' hidden') + '>Conectar</button>' +
       '</div>' +
       '</form>';
+  }
+
+  function setWizardStep(form, step) {
+    if (!form) return;
+    step = Math.max(1, Math.min(3, Number(step) || 1));
+    form.setAttribute('data-bridge-step', String(step));
+    form.querySelectorAll('[data-bridge-panel]').forEach(function (panel) {
+      var n = Number(panel.getAttribute('data-bridge-panel'));
+      if (n === step) panel.removeAttribute('hidden');
+      else panel.setAttribute('hidden', '');
+    });
+    form.querySelectorAll('.keep-bridge-dots span').forEach(function (dot, index) {
+      var n = index + 1;
+      dot.classList.toggle('is-active', n === step);
+      dot.classList.toggle('is-done', n < step);
+    });
+    var back = form.querySelector('[data-keep-bridge-back]');
+    var next = form.querySelector('[data-keep-bridge-next]');
+    var test = form.querySelector('[data-keep-connector-test]');
+    var save = form.querySelector('[data-keep-bridge-save]');
+    if (back) {
+      if (step === 1) back.setAttribute('hidden', '');
+      else back.removeAttribute('hidden');
+    }
+    if (next) {
+      if (step === 3) next.setAttribute('hidden', '');
+      else next.removeAttribute('hidden');
+    }
+    if (test) {
+      if (step === 3) test.removeAttribute('hidden');
+      else test.setAttribute('hidden', '');
+    }
+    if (save) {
+      if (step === 3) save.removeAttribute('hidden');
+      else save.setAttribute('hidden', '');
+    }
+  }
+
+  function syncGuide(form) {
+    if (!form) return;
+    var stackSelect = form.querySelector('[data-keep-bridge-stack]');
+    var stack = stackSelect ? stackSelect.value : 'wordpress';
+    var adapter = ADAPTERS[stack] || ADAPTERS.wordpress;
+    var guide = form.querySelector('[data-keep-bridge-guide]');
+    var label = form.querySelector('[data-keep-bridge-stack-label]');
+    var endpoint = form.querySelector('[data-keep-bridge-endpoint]');
+    if (guide) guide.innerHTML = guideList(stack);
+    if (label) {
+      label.innerHTML = 'Siga estes passos no receptor <strong>' + escapeHtml(adapter.label) +
+        '</strong> antes de colar endpoint e chave.';
+    }
+    if (endpoint && (!endpoint.value || /seusite\.com/i.test(endpoint.value))) {
+      endpoint.placeholder = adapter.endpointHint;
+      if (!endpoint.value || /seusite\.com/i.test(endpoint.value)) {
+        endpoint.value = adapter.endpointHint;
+      }
+    }
   }
 
   window.KeepConnectors = {
@@ -310,6 +469,8 @@
     clearConfig: clearConfig,
     testConnection: testConnection,
     publish: publish,
-    renderSetup: renderSetup
+    renderSetup: renderSetup,
+    setWizardStep: setWizardStep,
+    syncGuide: syncGuide
   };
 })(window);

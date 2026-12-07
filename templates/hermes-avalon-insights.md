@@ -1,6 +1,6 @@
 # OFICIAL — Contrato Hermes — Avalon Insights
 
-> Variação do contrato EbookGPT para o hub **Avalon Insights** (dogfood Keep).  
+> Variação do contrato Digest (leitura leve) / Editorial (leitura completa) para o hub **Avalon Insights** (dogfood Keep).  
 > Idioma inicial: **somente `pt` (pt-BR)**. Multilíngue fica fora deste MVP.  
 > Autor: Equipe Avalon / Avalon Ecossistema.  
 > Seed Keep: `data/avalon_workspace.json` · Painel: workspace `avalon`.

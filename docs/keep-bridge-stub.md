@@ -47,7 +47,7 @@ O bridge real recebe:
   "title": "Título do artigo",
   "excerpt": "Resumo curto",
   "html": "<article>...</article>",
-  "templateId": "ebookgpt",
+  "templateId": "digest",
   "language": "pt-BR",
   "mode": "draft",
   "idempotencyKey": "uuid"

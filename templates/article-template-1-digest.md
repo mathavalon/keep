@@ -1,6 +1,6 @@
 ---
-templateId: ebookgpt
-name: EbookGPT
+templateId: digest
+name: Digest
 language: pt-BR
 ---
 

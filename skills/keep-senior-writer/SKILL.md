@@ -2,7 +2,7 @@
 name: keep-senior-writer
 description: >
   Use when drafting a Keep article from a Radar brief, applying Brand Heart voice
-  and a Keep template (ebookgpt, editorial, or an injected template_schema), writing
+  and a Keep template (digest, editorial, or an injected template_schema), writing
   native copy for DE/NL/EN-GB/FR (or other workspace locales), or producing the
   writer_to_audit_handoff JSON for the next Keep movement.
 metadata:
@@ -12,7 +12,7 @@ metadata:
   consumes: "radar_to_writer_handoff"
   produces: "writer_to_audit_handoff"
   gtm_priority: "DE, NL, EN-GB, FR"
-  templates: "ebookgpt, editorial, injected template_schema"
+  templates: "digest, editorial, injected template_schema"
   strategic_surface: "Meta Muse — agent-actionable facts for EU"
 ---
 
@@ -34,7 +34,7 @@ approval.
 
 - User asks to write / draft an article inside Keep (Movimento 02)
 - A `radar_to_writer_handoff` brief (or equivalent) is ready
-- Need to apply Brand Heart + template (`ebookgpt` / `editorial` / injected schema)
+- Need to apply Brand Heart + template (`digest` / `editorial` / injected schema)
 - Multi-market native writing for DE · NL · EN-GB · FR (or other workspace locales)
 
 ## When NOT to use
@@ -52,7 +52,7 @@ This skill must land as a glove on Keep — not as a Gemini-personalized essay.
 2. **Obey Brand Heart** from the workspace (`voice`, `forbidden`, `cta`, `imagery`,
    `templateId`) — see Keep Brand Heart contract.
 3. **Use Keep templates by id:**
-   - `ebookgpt` → Template 1 (Hermes / EbookGPT block order)
+   - `digest` → Template 1 (leitura leve / Digest)
    - `editorial` → Template 2 (Carsales-like news hierarchy)
    - Injected `template_schema` → absolute structural fidelity
 4. **Hermes / Avalon Insights** only when the workspace contract says so
@@ -94,7 +94,7 @@ Confirm before writing. Ask once in short bullets if critical data is missing.
 3. Brand Heart: tone, person/formality, forbidden, CTA, imagery style, `templateId`
 4. Product grounding: what is sold, real differentiator, where it does **not** apply
 5. Proof anchors: allowed URLs, specs, tables, cases already in workspace context
-6. Template: `ebookgpt` | `editorial` | explicit `template_schema`
+6. Template: `digest` | `editorial` | explicit `template_schema`
 
 Do not invent ICP, competitors, or proof. Radar owns discovery; Writer owns draft.
 
@@ -128,8 +128,8 @@ If Radar did not send `TOPO`, do not force top-funnel fluff into a FUNDO brief.
 
 ### Keep built-ins
 
-**`ebookgpt` (Template 1)** — follow block order in
-`templates/article-template-1-ebookgpt.md`:
+**`digest` (Template 1 · leitura leve)** — follow block order in
+`templates/article-template-1-digest.md`:
 
 Opening (2 paragraphs) → media+caption → H2 → blockquote → H2+table → H2+list →
 image → insight → callout → close → SEO/checklist → continue → references.
@@ -214,7 +214,7 @@ Same method for other workspace locales after Tier-1 quality bar.
 {
   "workspace_id": "string",
   "brief_id": "RAD-001",
-  "template_used": "ebookgpt | editorial | custom-id",
+  "template_used": "digest | editorial | custom-id",
   "market": {
     "country": "DE | NL | UK | FR | OTHER",
     "locale": "de-DE | nl-NL | en-GB | fr-FR"
@@ -222,7 +222,7 @@ Same method for other workspace locales after Tier-1 quality bar.
   "funnel_stage": "TOPO | MEIO | FUNDO | GEO-DEFESA",
   "brand_heart_applied": {
     "tone": "string",
-    "templateId": "ebookgpt | editorial",
+    "templateId": "digest | editorial",
     "cta": "string"
   },
   "article_payload": {
@@ -290,7 +290,7 @@ Same method for other workspace locales after Tier-1 quality bar.
 | Writing PT/EN then translating | Draft natively in `locale` |
 | Ignoring Radar angle / gap | Re-read `why_they_win` + `required_proof_points` |
 | Soft Brand Heart drift | Re-check forbidden list + CTA before delivery |
-| Custom structure instead of `ebookgpt`/`editorial` | Re-open template file and remap slots |
+| Custom structure instead of `digest`/`editorial` | Re-open template file and remap slots |
 | Fake proof to sound senior | Placeholder + ask, never invent |
 | Gemini-style over-personalization | Stick to workspace facts only |
 

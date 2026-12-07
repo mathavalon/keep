@@ -143,9 +143,9 @@ O **Keep** deixa de ser apenas um painel de diagnóstico e passa a operar como u
 - Além de ler via `GET /wp-json/wp/v2/posts`, o cliente conecta sua conta WordPress (via **Application Passwords** nativo do WP ou JWT).
 - O Keep passa a ter permissão de escrita (`POST /wp-json/wp/v2/posts`, `POST /wp-json/wp/v2/media`) para publicar artigos automaticamente, corrigir meta tags/canonicals, injetar Schema.org JSON-LD e inserir links internos nos artigos órfãos com 1 clique.
 
-### Módulo 2 — Agente Gerador de Artigos Padrão "EbookGPT" (SEO + GEO Rico)
+### Módulo 2 — Agente Gerador de Artigos — templates Digest / Editorial (SEO + GEO Rico)
 - Motor de geração de artigos sob demanda (controlado pela cota contratada no plano do cliente).
-- Segue o **Padrão Editorial EbookGPT** (`https://ebookgpt.com/en/blog/youtube-shopping-for-ebook-discovery`):
+- Segue o **Padrão Digest (leitura leve)** (`https://ebookgpt.com/en/blog/youtube-shopping-for-ebook-discovery`):
   - Hierarquia semântica impecável (`H1` único, `H2` modulares, `H3` de resposta direta para motores de IA).
   - Mix visual rico ao longo do corpo: **imagens contextuais, GIFs demonstrativos, tabelas comparativas, blocos de destaque (callouts/key takeaways), listas estruturadas e FAQ Schema**.
   - Injeção automática de **hiperlinks internos** (apontando para as páginas comerciais do cliente, como `/nossas-solucoes/`) e **links externos de autoridade** (backlinks/citações de fontes confiáveis para elevar o score GEO no Perplexity, ChatGPT e Google AI Overviews).

@@ -4,8 +4,8 @@
   var UI_STORAGE_KEY = 'keep-ui-v1';
   var WORKSPACES_STORAGE_KEY = 'keep-workspaces-v1';
   var STACKS = ['wordpress', 'static-html', 'custom'];
-  var TEMPLATES = ['ebookgpt', 'editorial'];
-  var LANGUAGES = ['PT-BR', 'EN-US', 'ES'];
+  var TEMPLATES = ['digest', 'editorial'];
+  var LANGUAGES = ['PT-PT', 'EN-US', 'DE', 'NL', 'FR'];
   var root = null;
   var previousFocus = null;
   var previousOverflow = '';
@@ -20,8 +20,8 @@
         name: '',
         domain: '',
         stack: 'wordpress',
-        langs: 'PT-BR',
-        templateId: 'ebookgpt',
+        langs: 'PT-PT',
+        templateId: 'digest',
         tone: '',
         imageryStyle: 'editorial clean'
       }, initialData || {})
@@ -73,7 +73,7 @@
     var domain = normalizeDomain(data.domain);
     if (name.length < 2) throw new Error('Informe um nome de marca com pelo menos 2 caracteres.');
     if (domain.length < 3 || domain.indexOf('.') === -1 || /\s/.test(domain)) {
-      throw new Error('Informe um domínio válido, como marca.com.br.');
+      throw new Error('Informe um domínio válido, como marca.pt.');
     }
     if (STACKS.indexOf(data.stack) === -1) throw new Error('Escolha uma stack válida.');
     if (LANGUAGES.indexOf(data.langs) === -1) throw new Error('Escolha um idioma válido.');
@@ -87,7 +87,7 @@
     return {
       voice: {
         tone: String(data.tone).trim(),
-        person: 'você',
+        person: 'tu',
         forbidden: ['travessão longo', 'promessas milagrosas'],
         cta: 'próximo passo concreto'
       },
@@ -118,7 +118,7 @@
       uiState.customWorkspaces || {}
     );
     var duplicate = Object.keys(currentWorkspaces).find(function (name) {
-      return name.toLocaleLowerCase('pt-BR') === data.name.toLocaleLowerCase('pt-BR');
+      return name.toLocaleLowerCase('pt-PT') === data.name.toLocaleLowerCase('pt-PT');
     });
     if (duplicate) throw new Error('Já existe um workspace com esse nome.');
 
@@ -218,7 +218,7 @@
       return '<div class="ko-heading"><span>01 / NOVA MARCA</span><h2>Onde essa marca mora?</h2><p>Comece pelo nome e pelo endereço principal do site.</p></div>' +
         '<form class="ko-form" data-ko-step="1">' +
         field('Nome da marca', 'name', data.name, { placeholder: 'Ex.: Minha Marca', maxlength: 70, autofocus: true }) +
-        field('Domínio', 'domain', data.domain, { placeholder: 'minhamarca.com.br', maxlength: 160 }) +
+        field('Domínio', 'domain', data.domain, { placeholder: 'minhamarca.pt', maxlength: 160 }) +
         '<p class="ko-note">Nenhuma conexão será feita. Os dados ficam somente neste navegador.</p>' +
         actions('Continuar') + '</form>';
     }
@@ -226,18 +226,18 @@
       return '<div class="ko-heading"><span>02 / STACK DO SITE</span><h2>Como o site é construído?</h2><p>Essa escolha prepara a conexão certa para uma etapa futura.</p></div>' +
         '<form class="ko-form" data-ko-step="2"><div class="ko-option-grid">' +
         optionCard('stack', 'wordpress', 'WordPress', 'Site com painel e plugins.', data.stack) +
-        optionCard('stack', 'static-html', 'HTML estático', 'Arquivos publicados sem CMS.', data.stack) +
+        optionCard('stack', 'static-html', 'HTML estático', 'Ficheiros publicados sem CMS.', data.stack) +
         optionCard('stack', 'custom', 'Custom', 'Stack própria ou integração HTTP.', data.stack) +
         '</div>' + actions('Continuar') + '</form>';
     }
     if (wizard.step === 3) {
       return '<div class="ko-heading"><span>03 / CONTEÚDO</span><h2>Qual é o ponto de partida editorial?</h2><p>Defina o idioma principal e o formato preferido para novos artigos.</p></div>' +
         '<form class="ko-form" data-ko-step="3"><label class="ko-field"><span>Idioma principal</span><select name="langs" required>' +
-        [['PT-BR', 'Português do Brasil'], ['EN-US', 'English'], ['ES', 'Español']].map(function (language) {
+        [['PT-PT', 'Português (Portugal)'], ['EN-US', 'English'], ['DE', 'Deutsch'], ['NL', 'Nederlands'], ['FR', 'Français'], ['ES', 'Español'], ['IT', 'Italiano']].map(function (language) {
           return '<option value="' + language[0] + '"' + (data.langs === language[0] ? ' selected' : '') + '>' + language[1] + '</option>';
         }).join('') + '</select></label><div class="ko-field"><span>Template preferido</span><div class="ko-option-grid ko-option-grid-two">' +
-        optionCard('templateId', 'ebookgpt', 'EbookGPT', 'Estrutura guiada, prática e completa.', data.templateId) +
-        optionCard('templateId', 'editorial', 'Editorial', 'Leitura fluida com hierarquia de notícia.', data.templateId) +
+        optionCard('templateId', 'digest', 'Digest', 'Leitura leve, escaneável e objetiva.', data.templateId) +
+        optionCard('templateId', 'editorial', 'Editorial', 'Leitura completa com detalhes e contexto.', data.templateId) +
         '</div></div>' + actions('Continuar') + '</form>';
     }
     if (wizard.step === 4) {
@@ -256,7 +256,7 @@
       reviewRow('Domínio', data.domain) +
       reviewRow('Stack', { wordpress: 'WordPress', 'static-html': 'HTML estático', custom: 'Custom' }[data.stack]) +
       reviewRow('Idioma', data.langs) +
-      reviewRow('Template', data.templateId === 'ebookgpt' ? 'EbookGPT' : 'Editorial') +
+      reviewRow('Template', data.templateId === 'editorial' ? 'Editorial · Leitura completa' : 'Digest · Leitura leve') +
       reviewRow('Tom de voz', data.tone) +
       reviewRow('Imagem', data.imageryStyle) +
       '</div>' + (wizard.error ? '<p class="ko-error" role="alert">' + escapeHtml(wizard.error) + '</p>' : '') +
@@ -339,7 +339,7 @@
         form.elements.name.setCustomValidity('');
       }
       if (values.domain.length < 3 || values.domain.indexOf('.') === -1 || /\s/.test(values.domain)) {
-        form.elements.domain.setCustomValidity('Informe um domínio válido, como marca.com.br.');
+        form.elements.domain.setCustomValidity('Informe um domínio válido, como marca.pt.');
       } else {
         form.elements.domain.setCustomValidity('');
       }

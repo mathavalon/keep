@@ -18,7 +18,7 @@
   "domain": "marca.com",
   "stack": "wordpress|static-html|custom",
   "langs": "PT-BR",
-  "templateId": "ebookgpt|editorial",
+  "templateId": "digest|editorial",
   "createdAt": "ISO"
 }
 ```
@@ -37,7 +37,7 @@
     "ratio": "16:9",
     "palette": ["#221C7A", "#4B6BFB", "#F6F7FB"]
   },
-  "templateId": "ebookgpt"
+  "templateId": "digest"
 }
 ```
 
@@ -61,7 +61,7 @@
   "title": "...",
   "excerpt": "...",
   "html": "<article>...</article>",
-  "templateId": "ebookgpt",
+  "templateId": "digest",
   "language": "pt-BR",
   "mode": "draft",
   "idempotencyKey": "uuid"
@@ -73,10 +73,10 @@ Resposta esperada: `{ ok: true, url?: string, remoteId?: string, error?: string 
 No protótipo: simular publish local (toast + status no draft). Documentar bridge real em `docs/keep-bridge-stub.md`.
 
 ## Templates
-### Template 1 — `ebookgpt` (ordem Hermes/EbookGPT)
+### Template 1 — `digest` (leitura leve)
 Abertura (2 p) → GIF+legenda → H2 → blockquote → H2+tabela → H2+lista → imagem → insight → callout → H2 fecho → H2 SEO → H3 continue → H3 refs.
 
-### Template 2 — `editorial` (Carsales-like)
+### Template 2 — `editorial` (leitura completa)
 Dek/lead → **The News** → **The Key Details** (bullets) → **The Finer Details** (corpo longo) → **The Road Ahead** → FAQ curto opcional → preço/specs se houver.
 
 ## APIs window (scripts clássicos, sem bundler)

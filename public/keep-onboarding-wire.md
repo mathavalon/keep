@@ -54,7 +54,7 @@ function customWorkspace(name){
     },
     pillars:[],opportunities:[],catalog:[],prompts:[],monthlyBriefs:[],
     pageDefault:{title:record.name,description:'Um novo workspace pronto para ganhar conteúdo.'},
-    hermes:record.templateId==='ebookgpt'
+    hermes:record.templateId==='digest'
   };
 }
 function currentWorkspace(){

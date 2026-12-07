@@ -14,6 +14,10 @@ declare global {
       notice: string;
       sign: (mode: string, credentials: Credentials) => Promise<AuthResult>;
       saveLead: (lead: Lead) => Promise<AuthResult>;
+      updatePassword: (input: {
+        currentPassword: string;
+        newPassword: string;
+      }) => Promise<AuthResult & { ok?: boolean }>;
       signOut: () => Promise<void>;
     };
     KeepUI: { route: () => void; go: (path: string) => void };
@@ -62,6 +66,18 @@ window.KeepAuth = {
       email: lead.email,
       site: lead.site || null,
     });
+    return error ? { error: error.message } : {};
+  },
+  async updatePassword({ currentPassword, newPassword }) {
+    if (!supabase) return { error: missing };
+    const email = window.KeepAuth.session?.user?.email;
+    if (!email) return { error: "Entre na conta para trocar a senha." };
+    const { error: reauthError } = await supabase.auth.signInWithPassword({
+      email,
+      password: currentPassword,
+    });
+    if (reauthError) return { error: "Senha atual incorreta." };
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
     return error ? { error: error.message } : {};
   },
   async signOut() {

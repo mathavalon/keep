@@ -160,7 +160,7 @@ Do not soft-approve.
   "title": "Validated H1",
   "excerpt": "Short excerpt",
   "html": "<article>...</article>",
-  "templateId": "ebookgpt | editorial",
+  "templateId": "digest | editorial",
   "language": "de-DE",
   "mode": "draft",
   "idempotencyKey": "uuid"
@@ -246,7 +246,7 @@ Always emit `radar_feedback_loop` / `cycle_closed_radar_watch`:
     "title": "Validated H1",
     "excerpt": "Short excerpt",
     "html": "<article>...</article>",
-    "templateId": "ebookgpt | editorial",
+    "templateId": "digest | editorial",
     "language": "de-DE",
     "mode": "draft",
     "idempotencyKey": "uuid"

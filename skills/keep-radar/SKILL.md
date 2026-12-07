@@ -188,7 +188,7 @@ no ar”). Keep engineering internals out of human-facing copy.
   "radar_run_timestamp": "ISO-8601",
   "brand_heart_ref": {
     "tone": "string|null",
-    "templateId": "ebookgpt|editorial|null"
+    "templateId": "digest|editorial|null"
   },
   "priority_briefs": [
     {
