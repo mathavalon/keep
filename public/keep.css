@@ -286,14 +286,25 @@
 
 /* KEEP_LANG_SWITCH */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.lang-switch{display:inline-flex;align-items:center}
-.lang-switch select{appearance:none;-webkit-appearance:none;border:1px solid var(--line);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23636378' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 10px center/12px no-repeat;border-radius:8px;padding:8px 28px 8px 12px;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--indigo);cursor:pointer;min-height:36px}
-.lang-switch select:hover{border-color:#c5cbf0}
+.site-nav{gap:18px}
+.site-nav .lang-switch{margin-left:auto}
+.site-nav .nav-actions{margin-left:0;gap:18px;flex-shrink:0}
+.lang-switch{display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:#f7f8fd}
+.lang-switch .lang-opt{appearance:none;border:0;background:transparent;color:#7a7d92;font-size:10px;font-weight:700;letter-spacing:.06em;padding:7px 10px;border-radius:999px;min-height:30px;line-height:1;cursor:pointer;transition:background .15s,color .15s}
+.lang-switch .lang-opt:hover{color:var(--indigo)}
+.lang-switch .lang-opt.is-active{background:#fff;color:var(--indigo);box-shadow:0 1px 3px #221c7a14}
+.lang-switch .lang-opt:focus-visible{outline:2px solid #91a2ff;outline-offset:2px}
+.mobile-menu .lang-switch{display:flex;width:max-content;margin:0 0 14px}
 .lang-chip.featured{border-color:#b7c2ff;background:#f5f7ff;color:var(--indigo);font-weight:700;box-shadow:0 12px 28px #221c7a14}
 .lang-chip.muted{opacity:.55;font-weight:550;transform:scale(.92)}
 .lang-core strong{font-size:28px;letter-spacing:-.04em}
 .lang-core span{font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+@media(max-width:1000px){
+ .site-nav .lang-switch{margin-left:12px}
+ .lang-switch .lang-opt{padding:7px 8px}
+}
 @media(max-width:760px){
- .site-nav .lang-switch{order:2;margin-left:auto;margin-right:8px}
- .mobile-nav-toggle{order:3}
+ .site-nav .lang-switch{display:none}
+ .site-nav .nav-actions{display:none}
+ .mobile-nav-toggle{margin-left:auto}
 }
