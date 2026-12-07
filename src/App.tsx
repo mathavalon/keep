@@ -4,6 +4,10 @@ import { supabase } from "@/integrations/supabase/client";
 
 type Gate = "setup" | "login" | "confirm" | "ready";
 
+/**
+ * Legacy Lovable gate. The product UI lives in keep-app.js (Brand Heart,
+ * onboarding, Publish Bridge, overview/radar/…). Never iframe painel.html here.
+ */
 export default function App() {
   const [gate, setGate] = useState<Gate>(supabase ? "login" : "setup");
   const [email, setEmail] = useState("");
@@ -21,6 +25,12 @@ export default function App() {
     });
     return () => data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (gate !== "ready") return;
+    if (window.KeepUI?.go) window.KeepUI.go("/app/overview");
+    else if (window.KeepUI?.route) window.KeepUI.route();
+  }, [gate]);
 
   async function openSession(session: Session | null) {
     if (!supabase || !session) {
@@ -62,7 +72,7 @@ export default function App() {
   }
 
   if (gate === "ready") {
-    return <iframe title="Painel Keep" src="/painel.html" className="panel" />;
+    return null;
   }
 
   return (
@@ -84,7 +94,7 @@ export default function App() {
             Senha
             <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={6} />
           </label>
-          <div className="actions">
+          <div class="actions">
             <button type="submit" disabled={busy}>Entrar</button>
             <button type="button" disabled={busy} onClick={(event) => submit(event, "sign-up")}>Criar conta</button>
           </div>

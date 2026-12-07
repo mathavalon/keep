@@ -546,7 +546,9 @@
     button.side-link svg,button.workspace-select svg,button.sidebar-profile svg{flex-shrink:0}
     .usage-title{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
     .usage-title span:first-child{min-width:0;line-height:1.35}
-    .sidebar-profile{width:100%;border:0;background:none;font:inherit;text-align:left;color:inherit}
+    .usage-mini{display:block;width:100%;box-sizing:border-box;text-decoration:none;color:inherit}
+    .side-bottom{display:flex;flex-direction:column;flex-shrink:0;background:#fff}
+    .sidebar-profile{width:100%;border:0;background:#fff;font:inherit;text-align:left;color:inherit;flex-shrink:0}
     .search-trigger{cursor:pointer;font:inherit}
     .header-actions .profile-avatar{border:0;cursor:pointer}
     #screen-2 .radar-zone,#screen-3 .radar-zone,#screen-4 .radar-zone{margin-top:40px}
@@ -687,7 +689,7 @@
           </div>
         </div>
         <div class="header-actions">
-          <span class="pill">Safra 2025/2026</span>
+          <span class="pill" id="period-pill">Safra 2025/2026</span>
           <button class="search-trigger" onclick="switchScreen(2);document.getElementById('search').focus()" aria-label="Buscar no Keep"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0"/></svg><span>Encontre no Keep</span><kbd>⌘ K</kbd></button>
           <button class="icon-btn notification-btn" onclick="openBrandModal()" aria-label="Marcas conectadas"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10 21h4"/></svg></button>
           <button class="profile-avatar" id="header-mark" onclick="openBrandModal()" aria-label="Trocar marca">AD</button>
@@ -696,7 +698,7 @@
       <main class="app-main" id="main">
         <div class="filter-bar">
           <div class="field-group">
-            <label>Página / Cliente</label>
+            <label id="brand-filter-label">Página / Cliente</label>
             <div class="field-row">
               <select class="keep-select" id="brand-select" onchange="selectBrand(this.value)">
                 <option value="adfert">Adfert — adfert.com.br</option>
@@ -706,16 +708,16 @@
             </div>
           </div>
           <div class="field-group">
-            <label>Período e fonte</label>
-            <input type="text" class="keep-input" readonly value="Safra 2025/2026 • WP-JSON + Google Suggest + CrawlSEO" />
+            <label id="period-filter-label">Período e fonte</label>
+            <input type="text" class="keep-input" id="period-source" readonly value="Safra 2025/2026 • WP-JSON + Google Suggest + CrawlSEO" />
           </div>
         </div>
 
         <section class="screen-view active" id="screen-1">
           <div class="page-title">
             <div>
-              <h1>Seu conteúdo tem um próximo passo.</h1>
-              <p>Artigos publicados, intenções mapeadas e quantos deles levam a uma solução. Os números saem do catálogo desta marca.</p>
+              <h1 id="overview-title">Seu conteúdo tem um próximo passo.</h1>
+              <p id="overview-desc">Artigos publicados, intenções mapeadas e quantos deles levam a uma solução. Os números saem do catálogo desta marca.</p>
             </div>
           </div>
           <div class="stat-grid">
@@ -764,7 +766,7 @@
         </section>
 
         <section class="screen-view" id="screen-2">
-          <div class="page-title"><div><h1>Radar</h1><p>As pautas do mês, os seis pilares e o catálogo publicado.</p></div></div>
+          <div class="page-title"><div><h1>Radar</h1><p id="radar-desc">As pautas do mês, os seis pilares e o catálogo publicado.</p></div></div>
           <section class="radar-zone">
             <div class="section-header">
               <h2 class="section-h2">Sugestão editorial do mês</h2>
@@ -826,7 +828,7 @@
         </section>
 
         <section class="screen-view" id="screen-3">
-          <div class="page-title"><div><h1>Buscas e respostas</h1><p>Perguntas organizadas por pilar e as buscas sugeridas no Google Brasil.</p></div></div>
+          <div class="page-title"><div><h1>Buscas e respostas</h1><p id="prompts-desc">Perguntas organizadas por pilar e as buscas sugeridas no Google Brasil.</p></div></div>
           <section class="radar-zone">
             <div class="section-header">
               <h2 class="section-h2">Perguntas</h2>
@@ -844,7 +846,7 @@
         </section>
 
         <section class="screen-view" id="screen-4">
-          <div class="page-title"><div><h1>Saúde do site</h1><p>Latência, correções prioritárias e artigos sem caminho até a solução.</p></div></div>
+          <div class="page-title"><div><h1>Saúde do site</h1><p id="health-desc">Latência, correções prioritárias e artigos sem caminho até a solução.</p></div></div>
           <section class="radar-zone">
             <div class="section-header">
               <h2 class="section-h2">Medidas</h2>
@@ -947,6 +949,69 @@
 
     function getBrandData() { return KB.brands[currentBrand]; }
 
+    function brandChrome(b) {
+      if (b.id === "avalon") {
+        return {
+          pill: "Dogfood dez/2026",
+          brandLabel: "Marca / Workspace",
+          periodLabel: "Recorte e fonte",
+          periodValue: "Snapshot 07/12/2026 · site + prompts IA + radar Keep",
+          chartPub: "Fonte do dogfood Avalon: snapshot do domínio e intenções mapeadas no Keep. Sem safra agro.",
+          chartGsc: "Projeção ilustrativa até existir hub Insights e GSC conectado ao domínio Avalon."
+        };
+      }
+      if (b.id === "intrivia") {
+        return {
+          pill: "Handoff Indorama",
+          brandLabel: "Página / Cliente",
+          periodLabel: "Período e fonte",
+          periodValue: "Handoff editorial · WP-JSON + Suggest + CrawlSEO",
+          chartPub: "Fonte: histórico editorial do handoff Intrivia via catálogo Keep.",
+          chartGsc: "Projeção proporcional ao estoque indexado — conecte o GSC quando a stack estiver pronta."
+        };
+      }
+      return {
+        pill: "Safra 2025/2026",
+        brandLabel: "Página / Cliente",
+        periodLabel: "Período e fonte",
+        periodValue: "Safra 2025/2026 • WP-JSON + Google Suggest + CrawlSEO",
+        chartPub: "Fonte 100% real: histórico trimestral de publicações extraído via API WP-JSON da marca.",
+        chartGsc: "Projeção proporcional ao estoque indexado — conecte a API gratuita do Google Search Console (GSC) no CrawlSEO para substituir pelos cliques diários reais."
+      };
+    }
+
+    function applyBrandChrome(b) {
+      const chrome = brandChrome(b);
+      const pill = document.getElementById("period-pill");
+      const brandLabel = document.getElementById("brand-filter-label");
+      const periodLabel = document.getElementById("period-filter-label");
+      const periodSource = document.getElementById("period-source");
+      if (pill) pill.textContent = chrome.pill;
+      if (brandLabel) brandLabel.textContent = chrome.brandLabel;
+      if (periodLabel) periodLabel.textContent = chrome.periodLabel;
+      if (periodSource) periodSource.value = chrome.periodValue;
+      const overviewDesc = document.getElementById("overview-desc");
+      const radarDesc = document.getElementById("radar-desc");
+      const promptsDesc = document.getElementById("prompts-desc");
+      const healthDesc = document.getElementById("health-desc");
+      if (b.id === "avalon") {
+        if (overviewDesc) overviewDesc.textContent = "Intenções mapeadas, gap do hub Insights e o próximo passo de produto. Sem recorte de safra agro.";
+        if (radarDesc) radarDesc.textContent = "Pautas Hermes do mês, pilares Avalon e o catálogo Insights (ainda vazio no dogfood).";
+        if (promptsDesc) promptsDesc.textContent = "Perguntas de compra e operação que a Avalon ainda não responde de forma citável.";
+        if (healthDesc) healthDesc.textContent = "Canonical, schema de produto e o hub Insights ausente — prioridades do snapshot Avalon.";
+      } else if (b.id === "intrivia") {
+        if (overviewDesc) overviewDesc.textContent = "Artigos, intenções e caminhos até a solução no handoff Intrivia.";
+        if (radarDesc) radarDesc.textContent = "Pautas do handoff, pilares e o catálogo publicado da Intrivia.";
+        if (promptsDesc) promptsDesc.textContent = "Perguntas por pilar e buscas sugeridas no contexto Intrivia.";
+        if (healthDesc) healthDesc.textContent = "Latência, correções prioritárias e artigos sem caminho até a solução.";
+      } else {
+        if (overviewDesc) overviewDesc.textContent = "Artigos publicados, intenções mapeadas e quantos deles levam a uma solução. Os números saem do catálogo desta marca.";
+        if (radarDesc) radarDesc.textContent = "As pautas do mês, os seis pilares e o catálogo publicado.";
+        if (promptsDesc) promptsDesc.textContent = "Perguntas organizadas por pilar e as buscas sugeridas no Google Brasil.";
+        if (healthDesc) healthDesc.textContent = "Latência, correções prioritárias e artigos sem caminho até a solução.";
+      }
+    }
+
     function switchScreen(num) {
       currentScreen = num;
       [1, 2, 3, 4].forEach(n => {
@@ -1027,7 +1092,7 @@
           <span><i class="legend-dot" style="background:var(--indigo)"></i>Artigos Meio / Intenções</span>
           <span><i class="legend-dot" style="background:#b0b5c0"></i>Artigos Fundo / Produto</span>
         `;
-        document.getElementById("chart-footnote").textContent = "Fonte 100% real: histórico trimestral de publicações extraído via API WP-JSON da marca.";
+        document.getElementById("chart-footnote").textContent = brandChrome(b).chartPub;
       } else {
         // Curva acumulada proporcional às páginas indexadas + conectores GSC (CrawlSEO)
         let cum = 0;
@@ -1039,7 +1104,7 @@
           <span><i class="legend-dot" style="background:var(--indigo)"></i>Intenções / Cliques Qualificados</span>
           <span><i class="legend-dot" style="background:#b0b5c0"></i>Cliques p/ Soluções (Conversão)</span>
         `;
-        document.getElementById("chart-footnote").textContent = "Projeção proporcional ao estoque indexado — conecte a API gratuita do Google Search Console (GSC) no CrawlSEO para substituir pelos cliques diários reais.";
+        document.getElementById("chart-footnote").textContent = brandChrome(b).chartGsc;
       }
 
       const maxY = Math.max(6, ...s1, ...s2, ...s3);
@@ -1087,6 +1152,7 @@
 
     function renderScreen1() {
       const b = getBrandData();
+      applyBrandChrome(b);
       const ptArts = b.articles.filter(a => a.lang === "pt");
       const withProd = ptArts.filter(a => a.crawl_metrics && a.crawl_metrics.product_links > 0).length;
       const prodPct = ptArts.length ? ((withProd / ptArts.length) * 100).toFixed(1) : "0.0";
@@ -1101,16 +1167,22 @@
       document.getElementById("profile-name").textContent = b.name;
       document.getElementById("header-mark").textContent = mark;
       const usagePt = b.articles.filter(a => a.lang === "pt").length;
-      const usageTotal = b.stats.total_indexed_posts || usagePt;
+      const usageTotal = Number(b.stats.total_indexed_posts || 0) || usagePt;
       document.getElementById("usage-count").textContent = usagePt + " / " + usageTotal;
-      document.getElementById("usage-bar").style.width = Math.round((usagePt / Math.max(1, usageTotal)) * 100) + "%";
-      document.getElementById("usage-note").textContent = usageTotal + " URLs no catálogo";
+      document.getElementById("usage-bar").style.width = (usageTotal ? Math.round((usagePt / usageTotal) * 100) : 0) + "%";
+      document.getElementById("usage-note").textContent = usageTotal
+        ? (usageTotal + " URLs no catálogo")
+        : "Catálogo ainda vazio nesta marca";
       document.getElementById("kpi-visitas").textContent = ptArts.length;
-      document.getElementById("kpi-visitas-label").textContent = `Artigos PT (${b.stats.total_indexed_posts} URLs Indexadas)`;
+      document.getElementById("kpi-visitas-label").textContent = b.id === "avalon"
+        ? `Insights PT (${b.stats.total_indexed_posts} URLs no domínio)`
+        : `Artigos PT (${b.stats.total_indexed_posts} URLs Indexadas)`;
       document.getElementById("kpi-intencoes").textContent = suggestCount + promptCount;
       document.getElementById("kpi-intencoes-label").textContent = `Intenções Mapeadas (${suggestCount} Google + ${promptCount} Prompts IA)`;
       document.getElementById("kpi-conversao").textContent = `${withProd}/${ptArts.length}`;
-      document.getElementById("kpi-conversao-label").textContent = `Artigos c/ Link p/ Soluções (${prodPct}%)`;
+      document.getElementById("kpi-conversao-label").textContent = b.id === "avalon"
+        ? `Insights c/ CTA de produto (${prodPct}%)`
+        : `Artigos c/ Link p/ Soluções (${prodPct}%)`;
 
       renderTimelineChart();
 

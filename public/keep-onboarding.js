@@ -405,10 +405,48 @@
     }
   });
 
+  function deleteWorkspace(name) {
+    var key = String(name || '').trim();
+    if (!key) throw new TypeError('Informe o nome do workspace.');
+    var uiState = readObject(UI_STORAGE_KEY);
+    var parallelState = readObject(WORKSPACES_STORAGE_KEY);
+    var currentWorkspaces = Object.assign(
+      {},
+      parallelState.customWorkspaces || {},
+      uiState.customWorkspaces || {}
+    );
+    if (!Object.prototype.hasOwnProperty.call(currentWorkspaces, key)) {
+      throw new Error('Workspace não encontrado.');
+    }
+    delete currentWorkspaces[key];
+    var currentHearts = Object.assign(
+      {},
+      parallelState.brandHearts || {},
+      uiState.brandHearts || {}
+    );
+    delete currentHearts[key];
+    try {
+      localStorage.setItem(UI_STORAGE_KEY, JSON.stringify(Object.assign({}, uiState, {
+        customWorkspaces: currentWorkspaces,
+        brandHearts: currentHearts,
+        brand: uiState.brand === key ? undefined : uiState.brand
+      })));
+      localStorage.setItem(WORKSPACES_STORAGE_KEY, JSON.stringify({
+        customWorkspaces: currentWorkspaces,
+        brandHearts: currentHearts
+      }));
+    } catch (error) {
+      throw new Error('O navegador não permitiu excluir este workspace.');
+    }
+    window.dispatchEvent(new CustomEvent('keep:workspace-deleted', { detail: { name: key } }));
+    return true;
+  }
+
   window.KeepOnboarding = Object.freeze({
     openWizard: openWizard,
     renderStep: renderStep,
     createWorkspace: createWorkspace,
+    deleteWorkspace: deleteWorkspace,
     closeWizard: closeWizard
   });
 })();

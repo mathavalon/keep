@@ -44,7 +44,8 @@ const paths={
  mail:'M3 5h18v14H3zM3 5l9 8 9-8',code:'m8 5-6 7 6 7M16 5l6 7-6 7M14 3l-4 18',
  circle:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',square:'M4 4h16v16H4z',calendar:'M3 5h18v16H3zM7 2v6M17 2v6M3 11h18M8 15h2M14 15h2',
  logout:'M9 3H3v18h6M14 8l5 4-5 4M9 12h12',
- crop:'M6 2v16h16M2 6h16v16'
+ crop:'M6 2v16h16M2 6h16v16',
+ trash:'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6'
 };
 function icon(name,size=18,extra=''){return '<svg '+extra+' width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(paths[name]||paths.spark)+'"/></svg>';}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -65,8 +66,32 @@ function canSeeAvalon(){
 }
 function draftBrand(a){return a&&a.brand?a.brand:'Adfert';}
 function customWorkspaceRecords(){return savedRead().customWorkspaces||{};}
+function isCustomWorkspace(name){return Object.prototype.hasOwnProperty.call(customWorkspaceRecords(),name);}
 function visibleWorkspaceNames(){const builtIns=canSeeAvalon()?['Adfert','Intrivia','Avalon']:['Adfert','Intrivia'];return [...builtIns,...Object.keys(customWorkspaceRecords())];}
 function clampBrand(name){const allowed=visibleWorkspaceNames(); return allowed.includes(name)?name:allowed[0];}
+function deleteCustomWorkspace(name){
+ if(!isCustomWorkspace(name))return false;
+ const ui=savedRead();
+ const customs=Object.assign({},ui.customWorkspaces||{});
+ delete customs[name];
+ const hearts=Object.assign({},ui.brandHearts||{});
+ delete hearts[name];
+ const nextBrand=state.brand===name?clampBrand(Object.keys(customs)[0]||(canSeeAvalon()?'Avalon':'Adfert')):state.brand;
+ try{
+  localStorage.setItem('keep-ui-v1',JSON.stringify(Object.assign({},ui,{customWorkspaces:customs,brandHearts:hearts,brand:nextBrand})));
+  const parallel=JSON.parse(localStorage.getItem('keep-workspaces-v1')||'{}')||{};
+  const pc=Object.assign({},parallel.customWorkspaces||{});delete pc[name];
+  const ph=Object.assign({},parallel.brandHearts||{});delete ph[name];
+  localStorage.setItem('keep-workspaces-v1',JSON.stringify(Object.assign({},parallel,{customWorkspaces:pc,brandHearts:ph})));
+ }catch{toast('O navegador não permitiu excluir este workspace.');return false;}
+ if(window.KeepConnectors&&typeof window.KeepConnectors.clearConfig==='function'){
+  try{window.KeepConnectors.clearConfig(name);}catch(e){}
+ }
+ state.brand=nextBrand;
+ state.drafts=(state.drafts||[]).filter(d=>draftBrand(d)!==name);
+ resetArticleForBrand(nextBrand);syncWorkspace();persist();
+ return true;
+}
 const bootBrand=(()=>{let q=null;try{q=new URLSearchParams(location.search).get('brand');}catch(e){} if(q&&visibleWorkspaceNames().includes(q)) return clampBrand(q); if(saved.brand&&visibleWorkspaceNames().includes(saved.brand)) return clampBrand(saved.brand); return 'Adfert';})();
 const state={brand:bootBrand,plan:saved.plan||'Growth',profile:saved.profile||'Matheus',drafts:saved.drafts||[],page:saved.page||{title:'Tecnologia que faz o campo ir além.',description:'Soluções que aproximam conhecimento, inovação e produtividade. Conheça o que podemos construir juntos.'},connections:saved.connections||{WordPress:true},siteName:saved.siteName||'Adfert',notify:saved.notify||{opportunities:true,articles:true,summary:false},articleHtml:saved.articleHtml||'',articleTitle:saved.articleTitle||'',media:[],radarPillar:'Todos',radarTab:'opportunities',radarSearch:'',articleSearch:'',articleFilter:'Todos',mediaFilter:'Todos',mediaSearch:'',promptEngine:'Todos',promptSearch:'',promptTab:'ia',chartPeriod:'6m',cmsDevice:'desktop',cmsPage:'Página inicial',mobileMenu:false,appSidebar:false,tour:0,onboardStep:1,uiLang:(['en','de','nl','fr','pt'].includes(saved.uiLang)?saved.uiLang:(window.KeepLandingI18n&&window.KeepLandingI18n.detect?window.KeepLandingI18n.detect():'en'))};
 function persist(){try{const existing=savedRead();localStorage.setItem('keep-ui-v1',JSON.stringify(Object.assign({},existing,{brand:state.brand,plan:state.plan,profile:state.profile,drafts:state.drafts,page:state.page,connections:state.connections,siteName:state.siteName,notify:state.notify,articleHtml:state.articleHtml,articleTitle:state.articleTitle,uiLang:state.uiLang})));}catch{toast('O navegador não permitiu salvar as alterações nesta sessão.');}}
@@ -148,7 +173,7 @@ function overview(){
  '<section class="welcome-banner"><div><div class="welcome-label">UM BOM LUGAR PARA COMEÇAR</div><h3>Você tem conhecimento.<br>Vamos fazer ele aparecer?</h3><p>Comece pelas perguntas que o seu conteúdo ainda não responde.</p>'+routeLink('Encontrar uma boa pauta','app/radar','btn small','arrow')+'</div><img src="' + KEEP_ASSET_URLS["assets/keep-mascot.png"] + '" alt="Mascote Keep"></section>'+
  '<div class="stat-grid"><div class="stat-card blue"><span class="stat-label">Artigos em português</span>'+icon('file',19,'class="stat-icon"')+'<strong>'+d.pt+'</strong><small>'+d.total+' URLs no catálogo de referência</small><i class="stat-ghost"></i></div><div class="stat-card indigo"><span class="stat-label">Intenções para explorar</span>'+icon('spark',19,'class="stat-icon"')+'<strong>'+d.intents+'</strong><small>Buscas e perguntas em um só lugar</small><i class="stat-ghost"></i></div><div class="stat-card"><span class="stat-label">Conteúdo ligado a soluções</span>'+icon('link',19,'class="stat-icon"')+'<strong>'+pct+'<span style="font-size:22px">%</span></strong><small>'+d.links+' de '+d.pt+' artigos mostram um próximo passo</small></div></div>'+
  '<div class="two-col"><section class="panel"><div class="panel-head"><div><h2>Conteúdo que ganha caminho.</h2><p>Exemplo de evolução editorial</p></div><div class="segmented"><button class="'+(state.chartPeriod==='6m'?'active':'')+'" data-action="chart-period" data-value="6m">6 meses</button><button class="'+(state.chartPeriod==='12m'?'active':'')+'" data-action="chart-period" data-value="12m">12 meses</button></div></div>'+graph(false,state.chartPeriod==='12m')+'<div class="chart-legend"><span><i style="background:var(--blue)"></i>Artigos</span><span><i style="background:#bbb8df"></i>Intenções</span></div></section><section class="panel"><div class="panel-head"><div><h2>Vale olhar primeiro.</h2><p>Pequenos passos, na ordem certa.</p></div>'+icon('radar',16)+'</div><a class="priority-item" href="/app/audit"><span class="icon-badge">'+icon('link',15)+'</span><div><strong>'+d.orphans+' artigos param antes da solução.</strong><p>Inclua caminhos úteis para continuar a conversa.</p></div>'+icon('chevron',12)+'</a><a class="priority-item" href="/app/prompts"><span class="icon-badge">'+icon('spark',15)+'</span><div><strong>Tem uma pergunta esperando sua marca.</strong><p>Explore as oportunidades nas respostas de IA.</p></div>'+icon('chevron',12)+'</a><a class="priority-item" href="/app/editor"><span class="icon-badge">'+icon('monitor',15)+'</span><div><strong>Seu site está falando de hoje?</strong><p>Revise textos e imagens da página inicial.</p></div>'+icon('chevron',12)+'</a></section></div>'+
- '<section class="panel"><div class="panel-head"><div><h2>Quatro olhares sobre o seu site.</h2><p>Scores ilustrativos; prontidão da Adfert para IA segue o handoff.</p></div>'+routeLink('Ver o diagnóstico','app/audit','text-link')+'</div><div class="score-grid">'+[['Estrutura do site',d.structure||78,'Há ajustes para priorizar'],['Leitura por IAs',d.geo,'Uma boa estrutura ajuda'],['Cobertura de assuntos',d.coverage||64,'Temas com espaço para crescer'],['Presença em idiomas',d.langScore||20,d.langs]].map((s,i)=>'<div class="score-item"><div class="score-top"><span>'+s[0]+'</span><strong>'+s[1]+'<small style="display:inline;font-size:8px"> /100</small></strong></div><div class="progress-track"><i style="width:'+s[1]+'%;background:'+(i===1?'#8d83d5':'var(--blue)')+'"></i></div><small>'+s[2]+'</small></div>').join('')+'</div></section>'+
+ '<section class="panel"><div class="panel-head"><div><h2>Quatro olhares sobre o seu site.</h2><p>'+(state.brand==='Avalon'?'Scores do dogfood Avalon · snapshot 07/12/2026.':state.brand==='Intrivia'?'Scores ilustrativos do handoff Intrivia.':'Scores ilustrativos; prontidão da Adfert para IA segue o handoff.')+'</p></div>'+routeLink('Ver o diagnóstico','app/audit','text-link')+'</div><div class="score-grid">'+[['Estrutura do site',d.structure||78,'Há ajustes para priorizar'],['Leitura por IAs',d.geo,'Uma boa estrutura ajuda'],['Cobertura de assuntos',d.coverage||64,'Temas com espaço para crescer'],['Presença em idiomas',d.langScore||20,d.langs]].map((s,i)=>'<div class="score-item"><div class="score-top"><span>'+s[0]+'</span><strong>'+s[1]+'<small style="display:inline;font-size:8px"> /100</small></strong></div><div class="progress-track"><i style="width:'+s[1]+'%;background:'+(i===1?'#8d83d5':'var(--blue)')+'"></i></div><small>'+s[2]+'</small></div>').join('')+'</div></section>'+
  ((currentWorkspace().monthlyBriefs||[]).length?('<section class="panel" style="margin-bottom:22px"><div class="panel-head"><div><h2>Sugestão editorial do mês.</h2><p>Pautas no padrão de aprovação Keep · Hermes.</p></div>'+pill(state.brand)+'</div>'+(currentWorkspace().monthlyBriefs||[]).map(b=>'<article style="padding:14px 0;border-top:1px solid #eceef5"><div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:6px"><strong style="font-size:12px;color:#6b7280">'+esc(b.slot)+'</strong>'+pill(b.intent||'Meio')+'</div><h3 style="font-size:18px;line-height:1.35;margin:0 0 8px">'+esc(b.title)+'</h3><p style="margin:0 0 8px;color:#4b5563">'+esc(b.rationale)+'</p><p style="margin:0;font-size:12px;color:#6b7280">Produto: '+esc(b.target_product)+' · ' + esc((b.pillars||[]).join(' · ')) + '</p></article>').join('')+'</section>'):'')+(state.brand==='Avalon'?'<div class="insight-note" style="margin-bottom:18px">'+icon('spark',18)+'<div><strong>Catálogo Insights ainda vazio.</strong><br>Esse é o gap do dogfood Avalon. As pautas abrem o motor Hermes.</div></div>':'')+'<div class="app-section-title"><h2>Uma pergunta pode virar uma boa pauta.</h2>'+routeLink('Ver oportunidades','app/radar','text-link')+'</div><div class="three-col">'+opportunities.slice(0,3).map(opportunityCard).join('')+'</div>';
 }
 function opportunityCard(o){return '<article class="opportunity-card"><span class="topic-icon">'+icon(o.icon,17)+'</span>'+pill(o.pillar)+'<h3>'+o.title+'</h3><p>'+o.text+'</p><div class="card-bottom"><span>'+o.type+' de conversa</span><button class="icon-btn" data-action="brief" data-id="'+o.id+'" aria-label="Ver pauta: '+o.title+'">'+icon('arrow',16)+'</button></div></article>';}
@@ -368,15 +393,7 @@ function route(){
   }
   if(session&&session.user.email)state.profile=session.user.email;
   const page=parts[1]||'overview';
-  const realPages={overview:'1',radar:'2',prompts:'3',audit:'4'};
-  const audience=canSeeAvalon()?'full':'agro';
-  const paintKey='app/'+page+'|'+state.brand+'|'+audience;
-  if(realPages[page]){
-   if(routePaintKey===paintKey && root.querySelector('iframe[title="Painel Keep"]')){currentRoute='app/'+page;return;}
-   currentRoute='app/'+page;routePaintKey=paintKey;
-   root.innerHTML='<iframe title="Painel Keep" src="/painel.html?brand='+encodeURIComponent(state.brand.toLowerCase())+'&audience='+audience+'#'+realPages[page]+'" style="display:block;width:100%;height:100dvh;border:0"></iframe>';
-   return;
-  }
+  const paintKey='app/'+page+'|'+state.brand+'|'+(canSeeAvalon()?'full':'agro');
   if(routePaintKey===paintKey && root.querySelector('.app-layout')){currentRoute='app/'+page;return;}
   const screens={overview,radar,prompts:promptPage,audit:auditPage,articles:articlesPage,writer:writerPage,editor:editorPage,media:mediaPage,integrations:integrationsPage,plan:planPage,settings:settingsPage};
   currentRoute='app/'+page;routePaintKey=paintKey;document.title='Keep — '+(navItems.find(n=>n[0]===page)?.[2]||(page==='writer'?'Editor de artigo':'Configurações'));
@@ -448,8 +465,9 @@ const actions={
  'chart-period':el=>{state.chartPeriod=el.dataset.value;rerender();},
  'tour':()=>{state.tour=0;tourModal();},'tour-next':()=>{state.tour=Math.min(3,state.tour+1);tourModal();},'tour-back':()=>{state.tour=Math.max(0,state.tour-1);tourModal();},
  'compare':compareModal,
- 'workspace':()=>modal('Cada marca, uma nova perspectiva.','<p style="margin-bottom:15px">Escolha a marca que você quer acompanhar.</p>'+visibleWorkspaceNames().map(b=>{const w=workspaceOf(b);return '<button class="option-card" style="background:white;width:100%;text-align:left" data-action="switch-brand" data-value="'+b+'"><span class="workspace-avatar">'+workspaceAvatar(b)+'</span><span><strong>'+b+'</strong><p>'+(w.brandData.domain||'')+'</p></span>'+(state.brand===b?icon('check',17):'')+'</button>';}).join('')+'<button class="btn secondary wide" style="margin-top:14px" data-action="new-workspace">Nova marca</button>'),
+ 'workspace':()=>modal('Cada marca, uma nova perspectiva.','<p style="margin-bottom:15px">Escolha a marca que você quer acompanhar. Contas criadas por você podem ser excluídas.</p>'+visibleWorkspaceNames().map(b=>{const w=workspaceOf(b);const custom=isCustomWorkspace(b);return '<div class="option-card" style="background:white;width:100%;display:flex;align-items:center;gap:10px;text-align:left"><button style="flex:1;border:0;background:none;display:flex;align-items:center;gap:10px;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:0" data-action="switch-brand" data-value="'+esc(b)+'"><span class="workspace-avatar">'+workspaceAvatar(b)+'</span><span style="flex:1;min-width:0"><strong>'+esc(b)+'</strong><p>'+esc(w.brandData.domain||'')+'</p></span>'+(state.brand===b?icon('check',17):'')+'</button>'+(custom?'<button class="icon-btn" data-action="delete-workspace" data-value="'+esc(b)+'" aria-label="Excluir '+esc(b)+'" title="Excluir conta">'+icon('trash',16)+'</button>':'')+'</div>';}).join('')+'<button class="btn secondary wide" style="margin-top:14px" data-action="new-workspace">Nova marca</button>'),
  'switch-brand':el=>{const next=clampBrand(el.dataset.value);if(el.dataset.value!==next){toast('Este workspace não está disponível na sua conta.');return;}state.brand=next;state.radarPillar='Todos';resetArticleForBrand(next);syncWorkspace();persist();closeModal();rerender();toast('Você está no workspace '+state.brand+'.');},
+ 'delete-workspace':el=>{const name=el.dataset.value;if(!isCustomWorkspace(name)){toast('Marcas de demonstração não podem ser excluídas.');return;}if(!window.confirm('Excluir a conta "'+name+'" deste navegador?'))return;if(!deleteCustomWorkspace(name))return;closeModal();rerender();toast('Conta '+name+' excluída.');actions.workspace();},
  'help':()=>modal('Às vezes, uma mão muda tudo.','<p>O Keep organiza a presença digital em três movimentos.</p><h3>Encontre uma boa pergunta.</h3><p>Use o Radar e a área de Buscas & respostas para descobrir onde vale colocar energia.</p><h3>Transforme em uma resposta útil.</h3><p>Crie um rascunho, revise a informação e acrescente a voz da marca.</p><h3>Cuide do que já está no ar.</h3><p>Atualize o site no Editor e acompanhe as prioridades em Saúde do site.</p>',routeLink('Começar pelo radar','app/radar')),
  'radar-help':()=>modal('A pauta começa na pergunta.','<p>O radar previsto no produto cruza sugestões de busca, perguntas em ferramentas de IA e o catálogo do site. Nesta UI, você explora exemplos organizados em seis assuntos.</p><h3>Uma forma simples de começar</h3><ol><li>Escolha um assunto ou faça uma busca.</li><li>Abra uma pergunta e entenda a intenção.</li><li>Leve a pauta para o agente editorial.</li></ol>',btn('Entendi. Vamos explorar.','close-modal','','')),
  'radar-tab':el=>{state.radarTab=el.dataset.tab;rerender();},

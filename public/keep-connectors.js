@@ -98,6 +98,15 @@
     }
   }
 
+  function clearConfig(workspaceName) {
+    var key = workspaceKey(workspaceName);
+    var state = readState();
+    if (!state.connectors || !Object.prototype.hasOwnProperty.call(state.connectors, key)) return false;
+    delete state.connectors[key];
+    writeState(state);
+    return true;
+  }
+
   function saveConfig(workspaceName, config) {
     var key = workspaceKey(workspaceName);
     var normalized = copyConfig(config);
@@ -298,6 +307,7 @@
   window.KeepConnectors = {
     getConfig: getConfig,
     saveConfig: saveConfig,
+    clearConfig: clearConfig,
     testConnection: testConnection,
     publish: publish,
     renderSetup: renderSetup
