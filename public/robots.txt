@@ -1,0 +1,19 @@
+# Keep — Europe-first indexing
+User-agent: *
+Allow: /
+Allow: /?lang=en
+Allow: /?lang=de
+Allow: /?lang=nl
+Allow: /?lang=fr
+Allow: /?lang=es
+Allow: /?lang=it
+Allow: /?lang=pt
+
+# App / auth are private product surfaces
+Disallow: /app
+Disallow: /app/
+Disallow: /login
+Disallow: /onboarding
+Disallow: /painel.html
+
+Sitemap: https://avalon-keep.lovable.app/sitemap.xml
