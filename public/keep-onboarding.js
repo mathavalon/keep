@@ -233,7 +233,7 @@
     if (wizard.step === 3) {
       return '<div class="ko-heading"><span>03 / CONTEÚDO</span><h2>Qual é o ponto de partida editorial?</h2><p>Defina o idioma principal e o formato preferido para novos artigos.</p></div>' +
         '<form class="ko-form" data-ko-step="3"><label class="ko-field"><span>Idioma principal</span><select name="langs" required>' +
-        [['PT-PT', 'Português (Portugal)'], ['EN-US', 'English'], ['DE', 'Deutsch'], ['NL', 'Nederlands'], ['FR', 'Français'], ['ES', 'Español'], ['IT', 'Italiano']].map(function (language) {
+        [['PT-BR', 'Português (Brasil)'], ['PT-PT', 'Português (Portugal)'], ['EN-GB', 'English (UK)'], ['EN-US', 'English (US)'], ['DE', 'Deutsch'], ['NL', 'Nederlands'], ['FR', 'Français'], ['ES', 'Español'], ['IT', 'Italiano']].map(function (language) {
           return '<option value="' + language[0] + '"' + (data.langs === language[0] ? ' selected' : '') + '>' + language[1] + '</option>';
         }).join('') + '</select></label><div class="ko-field"><span>Template preferido</span><div class="ko-option-grid ko-option-grid-two">' +
         optionCard('templateId', 'digest', 'Digest', 'Leitura leve, escaneável e objetiva.', data.templateId) +

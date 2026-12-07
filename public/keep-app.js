@@ -202,8 +202,20 @@ function syncWorkspace(){
  brandData=Object.fromEntries(visibleWorkspaceNames().map(n=>[n,workspaceOf(n).brandData]));
  pillars=w.pillars; opportunities=w.opportunities; catalog=w.catalog; prompts=w.prompts;
  if(!state.page||state.page._workspace!==state.brand||state.page._kind!=='articles-home'){
-  state.page=Object.assign({},w.pageDefault,{_workspace:state.brand,_kind:'articles-home'});
+  state.page=Object.assign({},w.pageDefault,hubPageExtras());
+ }else{
+  state.page=Object.assign({},hubPageExtras(),state.page,{_workspace:state.brand,_kind:'articles-home'});
  }
+}
+function hubDefaultAccent(){
+ const heart=window.KeepBrand&&window.KeepBrand.getHeart?window.KeepBrand.getHeart(state.brand):null;
+ const palette=heart&&heart.imagery&&heart.imagery.palette;
+ if(Array.isArray(palette)&&palette[1])return palette[1];
+ if(state.brand==='Heliora')return '#1F4D3A';
+ return '#4B6BFB';
+}
+function hubPageExtras(){
+ return {_workspace:state.brand,_kind:'articles-home',accentColor:hubDefaultAccent(),coverSrc:'',imageId:null,hubSearch:'',hubCategory:'Todas'};
 }
 applyWorkspaceBag(bootBrand);
 syncWorkspace();
@@ -388,12 +400,46 @@ function workspaceAvatarMarkup(name,sizeClass){
  if(img)return '<span class="'+cls+' has-image"><img src="'+esc(img)+'" alt=""></span>';
  return '<span class="'+cls+'">'+workspaceAvatar(name)+'</span>';
 }
+function templateThumb(id){
+ if(id==='editorial'){
+  return '<div class="template-thumb template-thumb--editorial" aria-hidden="true"><i class="tt-kicker"></i><i class="tt-title"></i><i class="tt-line"></i><div class="tt-split"><span><b></b><b></b><b></b></span><span><b></b><b class="short"></b></span></div><i class="tt-line"></i><i class="tt-line short"></i></div>';
+ }
+ return '<div class="template-thumb template-thumb--digest" aria-hidden="true"><i class="tt-kicker"></i><i class="tt-title"></i><i class="tt-line"></i><i class="tt-line short"></i><div class="tt-media"></div><i class="tt-block"></i><i class="tt-line"></i><div class="tt-callout"></div><i class="tt-line short"></i></div>';
+}
+function templatePickerMarkup(selectedId){
+ const templates=window.KeepBrand&&window.KeepBrand.listTemplates?window.KeepBrand.listTemplates():[{id:'digest',name:'Digest · Leitura leve',blurb:'Leitura rápida e escaneável.'},{id:'editorial',name:'Editorial · Leitura completa',blurb:'Matéria completa com FAQ.'}];
+ const selected=(selectedId==='ebookgpt'?'digest':selectedId)||'digest';
+ return '<div class="field template-field"><span>Template de artigo</span><p class="settings-help">Escolha o molde desta marca. Clique na miniatura para selecionar ou abra o template completo.</p><input type="hidden" name="templateId" id="settings-template-id" value="'+esc(selected)+'"><div class="template-picker" role="listbox" aria-label="Templates de artigo">'+templates.map(function(t){
+  const active=t.id===selected;
+  return '<article class="template-pick'+(active?' is-active':'')+'" role="option" aria-selected="'+(active?'true':'false')+'" data-action="pick-template" data-id="'+esc(t.id)+'"><div class="template-pick-media">'+templateThumb(t.id)+(active?'<span class="template-pick-badge">'+icon('check',12)+' Ativo</span>':'')+'</div><div class="template-pick-body"><strong>'+esc(t.name)+'</strong><p>'+esc(t.blurb||'')+'</p><button type="button" class="btn ghost small" data-action="preview-template" data-id="'+esc(t.id)+'">Ver template completo '+icon('external',13)+'</button></div></article>';
+ }).join('')+'</div></div>';
+}
+function previewTemplateModal(id){
+ const templates=window.KeepBrand&&window.KeepBrand.listTemplates?window.KeepBrand.listTemplates():[];
+ const meta=templates.find(function(t){return t.id===id;})||{id:id,name:id==='editorial'?'Editorial · Leitura completa':'Digest · Leitura leve',blurb:''};
+ const heart=window.KeepBrand&&window.KeepBrand.getHeart?window.KeepBrand.getHeart(state.brand):null;
+ let html='';
+ try{
+  html=window.KeepBrand&&window.KeepBrand.renderTemplate?window.KeepBrand.renderTemplate(id,{title:'Prévia · '+meta.name,topic:'a pergunta que o comprador já está fazendo',brand:state.brand,heart:heart}):'';
+ }catch(e){html='<p>Não foi possível montar a prévia deste template.</p>';}
+ modal(meta.name,'<p class="template-preview-lede">'+esc(meta.blurb||'Estrutura completa usada nos novos artigos desta marca.')+'</p><div class="template-full-preview">'+html+'</div>',btn('Usar este template','use-template','','check','data-id="'+esc(id)+'"')+btn('Voltar ao Brand Heart','back-brand-heart','secondary',''),true,'Template completo · '+esc(state.brand));
+}
 function brandHeartFormMarkup(){
  const heart=window.KeepBrand&&window.KeepBrand.getHeart?window.KeepBrand.getHeart(state.brand):{voice:{tone:'',person:'você',authorName:'',authorPhoto:'',forbidden:[],cta:''},imagery:{style:'',styleRef:'',ratio:'16:9',palette:['#221C7A','#4B6BFB','#F6F7FB']},templateId:'digest'};
- const templates=window.KeepBrand&&window.KeepBrand.listTemplates?window.KeepBrand.listTemplates():[{id:'digest',name:'Digest · Leitura leve'},{id:'editorial',name:'Editorial · Leitura completa'}];
  const authorPhoto=heart.voice&&heart.voice.authorPhoto||'';
  const styleRef=heart.imagery&&heart.imagery.styleRef||'';
- return '<form id="brand-heart-form" class="settings-block"><div class="settings-block-head"><h3>Brand Heart</h3><p>Voz, autor e visual desta marca.</p></div><label class="field"><span>Tom de voz</span><input name="tone" value="'+esc(heart.voice&&heart.voice.tone||'')+'" placeholder="Direto, técnico, sem jargão vazio"></label><div class="field settings-author-block"><span>Autor da marca</span><p class="settings-help">Quem assina os artigos. Foto real ou autor de demonstração com IA.</p><input name="authorName" value="'+esc(heart.voice&&heart.voice.authorName||'')+'" placeholder="Ex.: Ana Ribeiro, editora Avalon"><div class="settings-attach-row">'+settingsAttachPreview(authorPhoto,'authorPhoto')+'<div class="settings-attach-actions"><button type="button" class="btn secondary small" data-action="pick-author-photo">Anexar foto '+icon('image',14)+'</button><button type="button" class="btn ghost small" data-action="ai-author">Criar com IA '+icon('spark',14)+'</button><input type="hidden" name="authorPhoto" id="settings-author-photo" value="'+esc(authorPhoto)+'"><input type="file" id="settings-author-file" accept="image/*" hidden></div></div><label class="field" style="margin-top:12px"><span>Pessoa gramatical</span><input name="person" value="'+esc(heart.voice&&heart.voice.person||'você')+'" placeholder="você / nós"><small>Como o texto se dirige ao leitor.</small></label></div><div class="field image-prompt-field"><span>Prompt de imagem</span><p class="settings-help">Design system visual desta marca: luz, assunto, paleta e regras da série de capas. Em inglês para o gerador; a referência anexa ancora o look.</p><textarea name="imageStyle" id="settings-image-prompt" rows="9" maxlength="2400" placeholder="Article cover system for this brand, 16:9… light… subject world… palette… lens rules… no text…">'+esc(heart.imagery&&heart.imagery.style||'')+'</textarea><div class="image-prompt-toolbar"><small>Só desta marca · 16:9 · sem texto na arte · série consistente entre artigos</small></div><div class="settings-attach-row">'+settingsAttachPreview(styleRef,'styleRef')+'<div class="settings-attach-actions"><button type="button" class="btn secondary small" data-action="pick-style-ref">Anexar referência visual '+icon('image',14)+'</button><input type="hidden" name="styleRef" id="settings-style-ref" value="'+esc(styleRef)+'"><input type="file" id="settings-style-file" accept="image/*" hidden></div></div></div></div><label class="field"><span>Template de artigo</span><select name="templateId">'+templates.map(function(tpl){return '<option value="'+esc(tpl.id)+'"'+(heart.templateId===tpl.id?' selected':'')+'>'+esc(tpl.name)+'</option>';}).join('')+'</select></label><button class="btn secondary small" type="submit">Salvar Brand Heart</button></form>';
+ const selectedTpl=heart.templateId==='ebookgpt'?'digest':(heart.templateId||'digest');
+ return '<form id="brand-heart-form" class="settings-block brand-heart-block">'+
+  '<div class="settings-block-head"><h3>Brand Heart</h3><p>Voz, autor e visual desta marca.</p></div>'+
+  '<div class="brand-heart-grid">'+
+   '<label class="field"><span>Tom de voz</span><input name="tone" value="'+esc(heart.voice&&heart.voice.tone||'')+'" placeholder="Direto, técnico, sem jargão vazio"></label>'+
+   '<div class="field settings-author-block"><span>Autor da marca</span><p class="settings-help">Quem assina os artigos. Foto real ou autor de demonstração com IA.</p><input name="authorName" value="'+esc(heart.voice&&heart.voice.authorName||'')+'" placeholder="Ex.: Ana Ribeiro, editora Avalon"><div class="settings-attach-row">'+settingsAttachPreview(authorPhoto,'authorPhoto')+'<div class="settings-attach-actions"><button type="button" class="btn secondary small" data-action="pick-author-photo">Anexar foto '+icon('image',14)+'</button><button type="button" class="btn ghost small" data-action="ai-author">Criar com IA '+icon('spark',14)+'</button><input type="hidden" name="authorPhoto" id="settings-author-photo" value="'+esc(authorPhoto)+'"><input type="file" id="settings-author-file" accept="image/*" hidden></div></div></div>'+
+   '<label class="field"><span>Pessoa gramatical</span><input name="person" value="'+esc(heart.voice&&heart.voice.person||'você')+'" placeholder="você / nós"><small>Como o texto se dirige ao leitor.</small></label>'+
+   '<div class="field image-prompt-field"><span>Prompt de imagem</span><p class="settings-help">Design system visual desta marca: luz, assunto, paleta e regras da série de capas. Em inglês para o gerador; a referência anexa ancora o look.</p><textarea name="imageStyle" id="settings-image-prompt" rows="8" maxlength="2400" placeholder="Article cover system for this brand, 16:9… light… subject world… palette… lens rules… no text…">'+esc(heart.imagery&&heart.imagery.style||'')+'</textarea><div class="image-prompt-toolbar"><small>Só desta marca · 16:9 · sem texto na arte · série consistente entre artigos</small></div><div class="settings-attach-row">'+settingsAttachPreview(styleRef,'styleRef')+'<div class="settings-attach-actions"><button type="button" class="btn secondary small" data-action="pick-style-ref">Anexar referência visual '+icon('image',14)+'</button><input type="hidden" name="styleRef" id="settings-style-ref" value="'+esc(styleRef)+'"><input type="file" id="settings-style-file" accept="image/*" hidden></div></div></div>'+
+   templatePickerMarkup(selectedTpl)+
+  '</div>'+
+  '<div class="brand-heart-actions"><button class="btn" type="submit">Salvar Brand Heart '+icon('check',14)+'</button></div>'+
+ '</form>';
 }
 function accountSettingsModal(){
  const email=accountEmail()||'';
@@ -419,12 +465,13 @@ function accountSettingsModal(){
 }
 function workspaceSettingsModal(){
  const brandImg=workspaceBrandImage(state.brand);
- const body='<form id="workspace-settings-form" class="settings-modal">'
+ const body='<div class="settings-shell"><form id="workspace-settings-form" class="settings-modal">'
   +'<div class="settings-block"><div class="settings-block-head"><h3>Workspace · '+esc(state.brand)+'</h3><p>Só desta marca. Troque o workspace no seletor para editar outra.</p></div>'
   +'<label class="field"><span>Nome do workspace</span><input name="workspaceName" id="workspace-name" value="'+esc(workspaceSiteName())+'" required><small>Aparece no painel desta marca.</small></label>'
   +'<div class="field"><span>Imagem da marca</span><p class="settings-help">Logo ou marca visual deste workspace.</p><div class="settings-attach-row">'+settingsAttachPreview(brandImg,'brandImage')+'<div class="settings-attach-actions"><button type="button" class="btn secondary small" data-action="pick-brand-image">Enviar imagem '+icon('image',14)+'</button><input type="hidden" name="brandImage" id="settings-brand-image" value="'+esc(brandImg)+'"><input type="file" id="settings-brand-file" accept="image/*" hidden></div></div></div>'
   +'</div></form>'
-  +brandHeartFormMarkup();
+  +brandHeartFormMarkup()
+  +'</div>';
  const foot='<button type="button" class="btn secondary" data-action="workspace">Voltar às marcas</button><button type="submit" form="workspace-settings-form" class="btn">Salvar workspace '+icon('check',14)+'</button>';
  modal('Workspace · '+esc(state.brand),body,foot,true,'Configurações da marca · Brand Heart incluso');
 }
@@ -434,11 +481,46 @@ function workspacePickerModal(){
   +visibleWorkspaceNames().map(function(b){const w=workspaceOf(b);const custom=isCustomWorkspace(b);return '<div class="option-card" style="background:white;width:100%;display:flex;align-items:center;gap:10px;text-align:left"><button style="flex:1;border:0;background:none;display:flex;align-items:center;gap:10px;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:0" data-action="switch-brand" data-value="'+esc(b)+'">'+workspaceAvatarMarkup(b)+'<span style="flex:1;min-width:0"><strong>'+esc(b)+'</strong><p>'+esc(w.brandData.domain||'')+'</p></span>'+(state.brand===b?icon('check',17):'')+'</button>'+(custom?'<button class="icon-btn" data-action="delete-workspace" data-value="'+esc(b)+'" aria-label="Excluir '+esc(b)+'" title="Excluir conta">'+icon('trash',16)+'</button>':'')+'</div>';}).join('')
   +'<button class="btn secondary wide" style="margin-top:14px" data-action="new-workspace">Nova marca</button>');
 }
+function accountDisplayName(){
+ const email=accountEmail();
+ const profile=String(state.profile||'').trim();
+ if(profile && (!email || profile.toLowerCase()!==email.toLowerCase()))return profile;
+ if(email){
+  const local=(email.split('@')[0]||'').replace(/[._-]+/g,' ').trim();
+  if(local)return local.replace(/\b\w/g,function(c){return c.toUpperCase();});
+ }
+ return 'Conta Keep';
+}
 function userMenuModal(){
  const email=accountEmail();
- const name=state.profile||'';
- const item=function(action,ico,label,extra){return '<button type="button" class="option-card '+(extra||'')+'" data-action="'+action+'" style="width:100%;text-align:left">'+icon(ico,16)+'<span><strong>'+label+'</strong></span></button>';};
- modal('Sua conta','<div class="user-menu-card"><span class="profile-avatar lg">'+accountInitials()+'</span><div><strong>'+esc(name||'Conta Keep')+'</strong>'+(email?'<p>'+esc(email)+'</p>':'')+'<small>Conta confirmada</small></div></div><div class="user-menu-actions">'+item('workspace','grid','Workspaces')+item('account-settings','gear','Configurações da Conta')+item('go-plan','wallet','Plano')+item('refer-earn','gift','Indique e Ganhe')+item('sign-out','logout','Sair','user-menu-signout')+'</div>','',false,'Sistema · vale para todos os workspaces');
+ const name=accountDisplayName();
+ const item=function(action,ico,label,hint){
+  return '<button type="button" class="user-menu-item" data-action="'+action+'">'+
+   '<span class="user-menu-ico" aria-hidden="true">'+icon(ico,16)+'</span>'+
+   '<span class="user-menu-copy"><strong>'+label+'</strong><small>'+hint+'</small></span>'+
+   '<span class="user-menu-chev" aria-hidden="true">'+icon('chevron',14)+'</span>'+
+  '</button>';
+ };
+ const body='<div class="user-menu">'+
+  '<div class="user-menu-card">'+
+   '<span class="profile-avatar lg">'+accountInitials()+'</span>'+
+   '<div class="user-menu-meta">'+
+    '<strong>'+esc(name)+'</strong>'+
+    (email?'<p>'+esc(email)+'</p>':'')+
+    '<span class="user-menu-status">Conta confirmada</span>'+
+   '</div>'+
+  '</div>'+
+  '<div class="user-menu-actions" role="menu" aria-label="Ações da conta">'+
+   item('workspace','grid','Workspaces','Trocar ou configurar marcas')+
+   item('account-settings','gear','Configurações da conta','Idioma, fuso e preferências')+
+   item('go-plan','wallet','Plano e créditos','Assinatura, saldo e recargas')+
+   item('refer-earn','gift','Indique e ganhe','Convide times e ganhe crédito')+
+  '</div>'+
+  '<div class="user-menu-foot">'+
+   '<button type="button" class="user-menu-signout" data-action="sign-out">'+icon('logout',15)+'<span>Sair da conta</span></button>'+
+  '</div>'+
+ '</div>';
+ modal('Sua conta',body,'',false,'Sistema · vale para todos os workspaces');
 }
 function referEarnModal(){
  modal('Indique e Ganhe','<p>Compartilhe o Keep com outra equipe e ganhe crédito quando o workspace indicado começar a operar.</p><label class="field"><span>Seu link de indicação</span><input readonly value="https://keep.so/r/demo" onclick="this.select()"><small>Programa ilustrativo neste protótipo.</small></label>',btn('Copiar link','copy-refer','','')+btn('Fechar','close-modal','secondary',''),false,'Convide marcas. Amplie a operação.');
@@ -463,7 +545,7 @@ function helpDockMarkup(){
   '</div>'+
   '<button type="button" class="keep-help-fab" data-action="help" aria-expanded="'+(open?'true':'false')+'" aria-controls="keep-help-panel" title="Precisa de uma mão?">'+
    '<span class="keep-help-pulse" aria-hidden="true"></span><span class="keep-help-pulse delay" aria-hidden="true"></span>'+
-   '<span class="keep-help-fab-icon">'+(open?icon('close',22):icon('help',22))+'</span>'+
+   '<span class="keep-help-fab-icon">'+(open?icon('close',16):icon('help',16))+'</span>'+
    '<span class="keep-help-fab-label">'+(open?'Fechar':'Precisa de uma mão?')+'</span>'+
   '</button></div>';
 }
@@ -479,7 +561,7 @@ function setHelpOpen(open){
   fab.setAttribute('aria-expanded',state.helpOpen?'true':'false');
   const ico=fab.querySelector('.keep-help-fab-icon');
   const label=fab.querySelector('.keep-help-fab-label');
-  if(ico)ico.innerHTML=state.helpOpen?icon('close',22):icon('help',22);
+  if(ico)ico.innerHTML=state.helpOpen?icon('close',16):icon('help',16);
   if(label)label.textContent=state.helpOpen?'Fechar':'Precisa de uma mão?';
  }
 }
@@ -515,7 +597,7 @@ function radar(){
  return pageTitle('Uma pergunta. Muitas possibilidades.','Descubra os assuntos que merecem uma boa resposta da sua marca.',btn('Como funciona o radar','radar-help','secondary','help'))+
  '<div class="tabs"><button data-action="radar-tab" data-tab="opportunities" class="'+(state.radarTab==='opportunities'?'active':'')+'">Oportunidades de conteúdo</button><button data-action="radar-tab" data-tab="catalog" class="'+(state.radarTab==='catalog'?'active':'')+'">Catálogo de artigos</button></div>'+
  '<div class="pillar-grid">'+pillars.map(p=>'<button class="pillar-card '+(selected===p.name?'active':'')+'" data-action="pillar" data-value="'+p.name+'" aria-pressed="'+(selected===p.name)+'">'+icon(p.icon,20)+'<strong>'+p.name+'</strong><span>'+p.count+' conteúdos ilustrativos</span></button>').join('')+'</div>'+
- '<div class="filters"><label class="input-wrap">'+icon('search',15)+'<input id="radar-search" type="search" placeholder="Busque uma pergunta, artigo ou assunto" value="'+esc(state.radarSearch)+'" aria-label="Buscar no radar"></label><button class="filter-chip '+(selected==='Todos'?'active':'')+'" data-action="pillar" data-value="Todos">Todos os assuntos</button><select id="radar-lang" aria-label="Idioma"><option value="Todos">Todos os idiomas</option><option>PT-BR</option><option>EN-US</option></select></div>'+
+ '<div class="filters"><label class="input-wrap">'+icon('search',15)+'<input id="radar-search" type="search" placeholder="Busque uma pergunta, artigo ou assunto" value="'+esc(state.radarSearch)+'" aria-label="Buscar no radar"></label><button class="filter-chip '+(selected==='Todos'?'active':'')+'" data-action="pillar" data-value="Todos">Todos os assuntos</button><select id="radar-lang" aria-label="Idioma"><option value="Todos">Todos os idiomas</option><option>PT-BR</option><option>PT-PT</option><option>EN-GB</option><option>EN-US</option><option>DE</option><option>NL</option><option>FR</option><option>ES</option><option>IT</option></select></div>'+
  '<div id="radar-results">'+radarResults()+'</div>';
 }
 function radarResults(){
@@ -587,21 +669,59 @@ function writerPage(){
 }
 function articlesHomePath(){return state.brand==='Avalon'?'/insights':'/artigos';}
 function articlesHomeLabel(){return state.brand==='Avalon'?'Insights':'Artigos';}
+function hubCategories(){
+ const list=(pillars||[]).map(p=>p.name).filter(Boolean);
+ if(list.length)return list;
+ if(state.brand==='Avalon')return ['Operação de Agência','IA Criativa','Yara / Vendas','Funil Infinito / Growth','Academy / Cases'];
+ return ['Editorial','Produto','Mercado'];
+}
+function hubCoverMarkup(){
+ const src=state.page&&(state.page.coverSrc||'');
+ const chosen=(!src&&state.page&&state.page.imageId)?brandMediaLibrary().find(m=>m.id===state.page.imageId):null;
+ const imgSrc=src||(chosen&&chosen.src)||'';
+ if(imgSrc)return '<img src="'+imgSrc+'" alt="Capa do hub">';
+ if(chosen)return icon(chosen.icon||'image',35);
+ return icon('image',35);
+}
 function articlesHomeCards(){
- const published=state.drafts.filter(d=>draftBrand(d)===state.brand&&(d.status==='Publicado'||d.status==='Rascunho enviado')).slice(0,3);
- const fromCatalog=(catalog||[]).filter(a=>a.lang==='PT-BR'||!a.lang||String(a.lang).toLowerCase().startsWith('pt')).slice(0,3);
- const list=published.length?published.map(a=>({title:a.title,pillar:a.pillar||'Editorial',date:a.date||'Neste navegador'})):fromCatalog.map(a=>({title:a.title,pillar:a.pillar,date:a.date}));
+ const q=((state.page&&state.page.hubSearch)||'').toLowerCase().trim();
+ const selected=(state.page&&state.page.hubCategory)||'Todas';
+ const published=state.drafts.filter(d=>draftBrand(d)===state.brand&&(d.status==='Publicado'||d.status==='Rascunho enviado'));
+ const fromCatalog=(catalog||[]).filter(a=>a.lang==='PT-BR'||!a.lang||String(a.lang).toLowerCase().startsWith('pt'));
+ let list=published.length?published.map(a=>({title:a.title,pillar:a.pillar||'Editorial',date:a.date||'Neste navegador'})):fromCatalog.map(a=>({title:a.title,pillar:a.pillar,date:a.date}));
+ if(selected&&selected!=='Todas')list=list.filter(a=>(a.pillar||'')===selected);
+ if(q)list=list.filter(a=>(a.title+' '+(a.pillar||'')).toLowerCase().includes(q));
+ list=list.slice(0,6);
  if(!list.length){
   return '<div class="hub-empty">'+icon('file',22)+'<div><strong>Ainda sem artigos nesta home.</strong><p>Crie o primeiro em Meus artigos. A home só organiza a entrada do hub.</p></div>'+routeLink('Abrir Meus artigos','app/articles','btn small','arrow')+'</div>';
  }
  return '<div class="hub-cards">'+list.map(a=>'<article class="hub-card"><span>'+esc(a.pillar||'Editorial')+'</span><h4>'+esc(a.title)+'</h4><small>'+esc(a.date||'')+'</small></article>').join('')+'</div>';
 }
+function hubAccentSwatches(){
+ const heart=window.KeepBrand&&window.KeepBrand.getHeart?window.KeepBrand.getHeart(state.brand):null;
+ const base=(heart&&heart.imagery&&heart.imagery.palette)||['#221C7A','#4B6BFB','#F6F7FB'];
+ const extras=['#1F4D3A','#C45C26','#0F766E','#7C3AED'];
+ const colors=Array.from(new Set([...(base||[]),...extras].map(c=>String(c||'').toUpperCase()).filter(Boolean)));
+ const current=((state.page&&state.page.accentColor)||hubDefaultAccent()).toUpperCase();
+ return colors.map(c=>'<button type="button" class="hub-swatch'+(c===current?' is-active':'')+'" data-action="hub-accent" data-value="'+c+'" style="--swatch:'+c+'" aria-label="Cor '+c+'" title="'+c+'"></button>').join('');
+}
 function editorPage(){
  const hub=articlesHomeLabel();
  const path=articlesHomePath();
  const domain=(brandData[state.brand]&&brandData[state.brand].domain)||(state.brand.toLowerCase()+'.com');
+ const accent=(state.page&&state.page.accentColor)||hubDefaultAccent();
+ const cats=hubCategories();
+ const selectedCat=(state.page&&state.page.hubCategory)||'Todas';
+ const coverSrc=(state.page&&state.page.coverSrc)||'';
+ const coverChosen=(!coverSrc&&state.page&&state.page.imageId)?brandMediaLibrary().find(m=>m.id===state.page.imageId):null;
+ const coverPreview=coverSrc?'<img src="'+coverSrc+'" alt="Capa">'+(coverChosen||coverSrc?'':'') : (coverChosen&&coverChosen.src?'<img src="'+coverChosen.src+'" alt="'+esc(coverChosen.name)+'">':icon('image',22));
  return pageTitle('Home dos '+hub.toLowerCase()+'.','A entrada do hub editorial, não a home institucional do site. Título, introdução e capa de '+esc(domain)+path+'.',btn('Salvar home','save-page','','check')+routeLink('Ver artigos','app/articles','btn secondary','file'))+
- '<div class="cms-layout"><aside class="cms-controls"><div class="panel"><h3 style="font-size:13px;margin-bottom:8px">Home do hub</h3><p class="settings-help" style="margin-top:0">Isso vira a página-lista dos artigos ('+esc(path)+'). Os posts individuais ficam em Meus artigos.</p><label class="field"><span>Caminho no site</span><input value="'+esc(domain+path)+'" readonly><small>Hub editorial desta marca.</small></label><label class="field"><span>Título da home</span><textarea id="cms-title" rows="3">'+esc(state.page.title)+'</textarea></label><label class="field"><span>Texto de abertura</span><textarea id="cms-description" rows="4">'+esc(state.page.description)+'</textarea></label><div class="field"><span>Capa / destaque</span><button class="cms-upload" data-action="choose-gallery">'+icon('image',16)+' Escolher na biblioteca</button><small>Imagem de entrada do hub, não da home institucional.</small></div><div class="field"><span>Prévia</span><div class="segmented"><button data-action="cms-device" data-value="desktop" class="'+(state.cmsDevice==='desktop'?'active':'')+'" aria-label="Prévia desktop">'+icon('monitor',16)+'</button><button data-action="cms-device" data-value="mobile" class="'+(state.cmsDevice==='mobile'?'active':'')+'" aria-label="Prévia mobile">'+icon('phone',16)+'</button></div></div></div></aside><div class="cms-canvas"><div class="cms-site hub-site '+(state.cmsDevice==='mobile'?'mobile':'')+'" id="cms-site"><div class="cms-site-nav"><span class="client-logo">'+esc(state.brand.toLowerCase())+'</span><div><span>'+esc(hub)+'</span><span>Arquivo</span><span>Sobre</span></div></div><div class="cms-client-hero hub-hero"><div class="hub-kicker">'+esc(hub.toUpperCase())+' · '+esc(path)+'</div><h1 id="cms-live-title" contenteditable="true" role="textbox" aria-label="Editar título da home dos artigos">'+esc(state.page.title)+'</h1><p id="cms-live-description" contenteditable="true" role="textbox" aria-label="Editar texto de abertura">'+esc(state.page.description)+'</p><span class="client-button">Explorar '+esc(hub.toLowerCase())+' '+icon('arrow',10)+'</span></div><div class="cms-client-body hub-body"><div class="hub-body-head"><h3>Em destaque</h3><span>Lista puxada dos artigos desta marca</span></div><div class="cms-gallery hub-cover" id="cms-gallery"><div>'+icon('file',35)+'</div></div>'+articlesHomeCards()+'</div></div></div></div>';
+ '<div class="cms-layout"><aside class="cms-controls"><div class="panel"><h3 style="font-size:13px;margin-bottom:8px">Home do hub</h3><p class="settings-help" style="margin-top:0">Isso vira a página-lista dos artigos ('+esc(path)+'). Os posts individuais ficam em Meus artigos.</p><label class="field"><span>Caminho no site</span><input value="'+esc(domain+path)+'" readonly><small>Hub editorial desta marca.</small></label><label class="field"><span>Título da home</span><textarea id="cms-title" rows="3">'+esc(state.page.title)+'</textarea></label><label class="field"><span>Texto de abertura</span><textarea id="cms-description" rows="4">'+esc(state.page.description)+'</textarea></label>'+
+ '<div class="field"><span>Capa / destaque</span><div class="cover-actions">'+btn('Enviar imagem','upload-cover','secondary small','upload')+btn('Gerar com IA','ai-cover','secondary small','spark')+btn('Biblioteca','choose-gallery','ghost small','image')+'</div><input type="file" id="hub-cover-upload" accept="image/*" hidden><div class="cover-size-note"><strong>Medidas recomendadas</strong><span>Desktop · 1600×900 (16:9)</span><span>Mobile · 1080×1350 (4:5)</span><span>Até 1,5 MB · JPG, PNG ou WebP</span></div><div class="cover-preview" id="hub-cover-preview">'+coverPreview+'</div></div>'+
+ '<div class="field"><span>Cor de detalhes</span><div class="hub-color-row"><input type="color" id="cms-accent" value="'+esc(accent)+'" aria-label="Cor de detalhes do hub"><div class="hub-swatches">'+hubAccentSwatches()+'</div></div><small>Botões, kicker, categorias e destaques da prévia.</small></div>'+
+ '<div class="field"><span>Prévia</span><div class="segmented"><button data-action="cms-device" data-value="desktop" class="'+(state.cmsDevice==='desktop'?'active':'')+'" aria-label="Prévia desktop">'+icon('monitor',16)+'</button><button data-action="cms-device" data-value="mobile" class="'+(state.cmsDevice==='mobile'?'active':'')+'" aria-label="Prévia mobile">'+icon('phone',16)+'</button></div></div></div></aside>'+
+ '<div class="cms-canvas"><div class="cms-site hub-site '+(state.cmsDevice==='mobile'?'mobile':'')+'" id="cms-site" style="--hub-accent:'+esc(accent)+'"><div class="cms-site-nav"><span class="client-logo">'+esc(state.brand.toLowerCase())+'</span><div class="hub-nav-center"><span>'+esc(hub)+'</span><span>Arquivo</span><span>Sobre</span></div></div><div class="cms-client-hero hub-hero"><div class="hub-kicker">'+esc(hub.toUpperCase())+' · '+esc(path)+'</div><h1 id="cms-live-title" contenteditable="true" role="textbox" aria-label="Editar título da home dos artigos">'+esc(state.page.title)+'</h1><p id="cms-live-description" contenteditable="true" role="textbox" aria-label="Editar texto de abertura">'+esc(state.page.description)+'</p><span class="client-button">Explorar '+esc(hub.toLowerCase())+' '+icon('arrow',10)+'</span></div>'+
+ '<div class="hub-main"><aside class="hub-cats"><strong>Categorias</strong>'+['Todas'].concat(cats).map(c=>'<button type="button" class="hub-cat'+(selectedCat===c?' is-active':'')+'" data-action="hub-category" data-value="'+esc(c)+'">'+esc(c)+'</button>').join('')+'</aside><div class="hub-feed"><label class="hub-search">'+icon('search',14)+'<input id="hub-search" type="search" value="'+esc((state.page&&state.page.hubSearch)||'')+'" placeholder="Buscar no '+esc(hub.toLowerCase())+'" aria-label="Buscar no hub"></label><div class="hub-body-head"><h3>Em destaque</h3><span>Lista deste workspace</span></div><div class="cms-gallery hub-cover" id="cms-gallery"><div>'+hubCoverMarkup()+'</div></div><div id="hub-cards">'+articlesHomeCards()+'</div></div></div></div></div></div>';
 }
 const keepSharedMedia=[
  {id:'mascot',name:'Keep · duas formas de pensar.png',kind:'Imagens',size:'1,3 MB',date:'10 nov. 2026',src:KEEP_ASSET_URLS["assets/keep-mascot.png"],color:'#eeedff',icon:'spark'},
@@ -776,7 +896,8 @@ function toast(message){const el=document.createElement('div');el.className='toa
 function closeModal(){if(generationTimer){clearTimeout(generationTimer);generationTimer=null;}$('#overlay-root').innerHTML='';document.body.style.overflow='';if(previousFocus?.isConnected)previousFocus.focus();}
 function modal(title,body,footer='',large=false,subtitle=''){
  previousFocus=document.activeElement;
- $('#overlay-root').innerHTML='<div class="overlay" data-overlay="true"><section class="modal '+(large?'large':'')+'" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><header class="modal-head"><div><h2 id="dialog-title">'+title+'</h2>'+(subtitle?'<p>'+subtitle+'</p>':'')+'</div><button class="icon-btn" data-action="close-modal" aria-label="Fechar janela">'+icon('close',19)+'</button></header><div class="modal-body">'+body+'</div>'+(footer?'<footer class="modal-foot">'+footer+'</footer>':'')+'</section></div>';
+ const modalClass='modal'+(large?' large':'')+(String(body||'').indexOf('user-menu')>=0?' user-menu-modal':'')+(String(body||'').indexOf('settings-shell')>=0||String(body||'').indexOf('settings-modal')>=0?' settings-wide':'');
+ $('#overlay-root').innerHTML='<div class="overlay" data-overlay="true"><section class="'+modalClass+'" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><header class="modal-head"><div><h2 id="dialog-title">'+title+'</h2>'+(subtitle?'<p>'+subtitle+'</p>':'')+'</div><button class="icon-btn" data-action="close-modal" aria-label="Fechar janela">'+icon('close',18)+'</button></header><div class="modal-body">'+body+'</div>'+(footer?'<footer class="modal-foot">'+footer+'</footer>':'')+'</section></div>';
  document.body.style.overflow='hidden';
  requestAnimationFrame(()=>{const initial=$('.modal [autofocus]')||$('.modal input:not([type=radio])')||$('.modal button');initial?.focus();});
 }
@@ -924,7 +1045,7 @@ function route(){
   if(routePaintKey==='home'){currentRoute='home';return;}
   currentRoute='home';routePaintKey='home';root.innerHTML=landing();applyLandingSeo();bindLandingMotion();
  }
- if(currentRoute==='app/editor'&&state.page.imageId){const chosen=brandMediaLibrary().find(m=>m.id===state.page.imageId);const gallery=$('#cms-gallery');if(chosen&&gallery)gallery.firstElementChild.innerHTML=chosen.src?'<img src="'+chosen.src+'" alt="'+esc(chosen.name)+'" style="width:100%;height:100%;object-fit:contain;background:'+chosen.color+'">':icon(chosen.icon,35);}
+ if(currentRoute==='app/editor'){const gallery=$('#cms-gallery');if(gallery)gallery.firstElementChild.innerHTML=hubCoverMarkup();const site=$('#cms-site');if(site&&state.page&&state.page.accentColor)site.style.setProperty('--hub-accent',state.page.accentColor);}
  updateResponsiveNavigation();
  window.scrollTo({top:0,behavior:'instant'});
 }
@@ -955,30 +1076,38 @@ function publishSlug(value){
  return String(value||'artigo').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'artigo';
 }
 function primaryLanguage(langs){
- const first=String(langs||'pt-PT').split(/[·,|/]/)[0].trim();
- if(/^en/i.test(first))return 'en-US';
+ const first=String(langs||'pt-BR').split(/[·,|/]/)[0].trim();
+ if(/^(en-GB|en_gb)$/i.test(first)||/^en[-_]?gb$/i.test(first))return 'en-GB';
+ if(/^(en-US|en_us|EN-US)$/i.test(first)||/^en[-_]?us$/i.test(first)||/^en$/i.test(first))return 'en-US';
  if(/^de/i.test(first))return 'de-DE';
  if(/^nl/i.test(first))return 'nl-NL';
  if(/^fr/i.test(first))return 'fr-FR';
- if(/^es/i.test(first))return 'es';
+ if(/^es/i.test(first))return 'es-ES';
  if(/^it/i.test(first))return 'it-IT';
- if(/^pt/i.test(first))return 'pt-PT';
- return first||'pt-PT';
+ if(/^(pt-BR|pt_br|PT-BR)$/i.test(first)||/^pt[-_]?br$/i.test(first)||/^br$/i.test(first))return 'pt-BR';
+ if(/^(pt-PT|pt_pt|PT-PT)$/i.test(first)||/^pt[-_]?pt$/i.test(first))return 'pt-PT';
+ if(/^pt/i.test(first))return 'pt-BR';
+ return first||'pt-BR';
 }
 function articleLanguageOptions(){
+ // Keep senior writer core locales + PT-PT (Europe UI) + EN-US (catálogos dogfood)
  return [
+  ['pt-BR','Português (Brasil)'],
   ['pt-PT','Português (Portugal)'],
-  ['en-US','English'],
+  ['en-GB','English (UK)'],
+  ['en-US','English (US)'],
   ['de-DE','Deutsch'],
   ['nl-NL','Nederlands'],
   ['fr-FR','Français'],
-  ['es','Español'],
+  ['es-ES','Español'],
   ['it-IT','Italiano']
  ];
 }
 function articleLangSelect(selected){
- const cur=selected||primaryLanguage((currentWorkspace().brandData&&currentWorkspace().brandData.langs)||'pt-PT');
- return '<select name="lang">'+articleLanguageOptions().map(function(row){return '<option value="'+esc(row[0])+'"'+(row[0]===cur?' selected':'')+'>'+esc(row[1])+'</option>';}).join('')+'</select>';
+ const cur=selected||primaryLanguage((currentWorkspace().brandData&&currentWorkspace().brandData.langs)||'pt-BR');
+ const known=articleLanguageOptions().some(function(row){return row[0]===cur;});
+ const value=known?cur:'pt-BR';
+ return '<select name="lang">'+articleLanguageOptions().map(function(row){return '<option value="'+esc(row[0])+'"'+(row[0]===value?' selected':'')+'>'+esc(row[1])+'</option>';}).join('')+'</select>';
 }
 function buildKeepPublishPayload(){
  const editor=$('#article-content');
@@ -1055,10 +1184,14 @@ const actions={
  'schedule':()=>modal('Uma boa ideia também tem hora.','<form id="schedule-form"><div class="form-grid"><label class="field"><span>Dia de publicação</span><input name="date" type="date" min="2026-11-11" value="2026-11-11" required></label><label class="field"><span>Horário de Brasília</span><input name="time" type="time" value="09:00" required></label></div><div class="modal-note">Agendamento demonstrativo. Nenhuma publicação será enviada ao WordPress.</div><button type="submit" class="btn wide" style="margin-top:20px">Salvar agendamento '+icon('calendar',14)+'</button></form>'),
  'publish-article':()=>modal('A última palavra é sua.','<p>Revise o conteúdo, os links e as fontes antes de enviar ao site da marca via Publish Bridge.</p>'+['As informações foram conferidas.','O texto tem a voz da marca.','As imagens e referências fazem sentido.'].map(t=>'<div class="check-item">'+icon('checkcircle',14)+t+'</div>').join('')+'<div class="modal-note">O envio usa o endpoint e a chave configurados em Conexões · Publish Bridge.</div>',btn('Continuar revisando','close-modal','secondary','')+btn('Enviar ao site','confirm-publish','','check')),
  'confirm-publish':async el=>{const config=window.KeepConnectors&&window.KeepConnectors.getConfig?window.KeepConnectors.getConfig(state.brand):null;if(!config||config.status!=='connected'){closeModal();go('/app/integrations');toast('Conecte o Publish Bridge e teste a conexão antes de enviar.');return;}if(el){el.disabled=true;el.textContent='Enviando...';}const result=await window.KeepConnectors.publish(state.brand,buildKeepPublishPayload());if(!result.ok){if(el){el.disabled=false;el.textContent='Tentar novamente';}toast(result.error||'Não foi possível publicar no site.');return;}const published=config.mode==='publish';saveArticle(published?'Publicado':'Rascunho enviado',published?(result.url||'Publicado no site'):'Rascunho enviado ao site');closeModal();go('/app/articles');toast(published?(result.url?'Publicado: '+result.url:'Publicação concluída.'):'Rascunho enviado ao site.');},
+ 'upload-cover':()=>{const input=$('#hub-cover-upload');if(!input){toast('Abra a Home Blog para enviar a capa.');return;}input.click();},
+ 'ai-cover':()=>{const accent=(state.page&&state.page.accentColor)||hubDefaultAccent();const title=esc((state.page&&state.page.title)||state.brand);const svg='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="'+accent+'"/><stop offset="100%" stop-color="#221C7A"/></linearGradient></defs><rect width="1600" height="900" fill="url(#g)"/><circle cx="1280" cy="180" r="220" fill="#ffffff22"/><text x="120" y="420" fill="#fff" font-family="Arial,sans-serif" font-size="64" font-weight="700">'+title+'</text><text x="120" y="500" fill="#ffffffcc" font-family="Arial,sans-serif" font-size="28">Capa do hub · '+esc(state.brand)+'</text></svg>');state.page.coverSrc=svg;state.page.imageId=null;const gallery=$('#cms-gallery');if(gallery)gallery.firstElementChild.innerHTML=hubCoverMarkup();const preview=$('#hub-cover-preview');if(preview)preview.innerHTML=hubCoverMarkup();persist();toast('Capa gerada para '+state.brand+'. Você pode trocar depois.');},
+ 'hub-accent':el=>{const value=el.dataset.value;state.page.accentColor=value;const input=$('#cms-accent');if(input)input.value=value;const site=$('#cms-site');if(site)site.style.setProperty('--hub-accent',value);$$('.hub-swatch').forEach(s=>s.classList.toggle('is-active',(s.dataset.value||'').toUpperCase()===String(value).toUpperCase()));persist();},
+ 'hub-category':el=>{state.page.hubCategory=el.dataset.value;$$('.hub-cat').forEach(c=>c.classList.toggle('is-active',c.dataset.value===el.dataset.value));const cards=$('#hub-cards');if(cards)cards.innerHTML=articlesHomeCards();},
  'save-page':()=>{state.page=Object.assign({},state.page,{_workspace:state.brand,_kind:'articles-home'});persist();toast('Home dos artigos de '+state.brand+' salva neste navegador.');},
  'cms-device':el=>{state.cmsDevice=el.dataset.value;$('#cms-site').classList.toggle('mobile',state.cmsDevice==='mobile');$$('[data-action="cms-device"]').forEach(b=>b.classList.toggle('active',b===el));},
- 'choose-gallery':()=>{pickingGallery=true;modal('Escolha o próximo olhar da página.',mediaResults(true),'',true,'Selecione uma imagem da sua biblioteca de demonstração.');},
- 'pick-media':el=>{const m=brandMediaLibrary().find(x=>x.id===el.dataset.id);closeModal();const gallery=$('#cms-gallery');if(gallery){state.page.imageId=idForMedia(m);gallery.firstElementChild.innerHTML=m.src?'<img src="'+m.src+'" alt="'+esc(m.name)+'" style="width:100%;height:100%;object-fit:contain;background:'+m.color+'">':icon(m.icon,35);toast('Imagem alterada na prévia da página.');}},
+ 'choose-gallery':()=>{pickingGallery=true;modal('Escolha a capa do hub.',mediaResults(true)+'<div class="cover-size-note modal-size-note"><strong>Medidas recomendadas</strong><span>Desktop · 1600×900 (16:9)</span><span>Mobile · 1080×1350 (4:5)</span><span>Até 1,5 MB · JPG, PNG ou WebP</span></div>','',true,'Envie na biblioteca ou escolha um arquivo. Prefira 1600×900 no desktop e 1080×1350 no mobile.');},
+ 'pick-media':el=>{const m=brandMediaLibrary().find(x=>x.id===el.dataset.id);closeModal();if(!m)return;state.page.imageId=idForMedia(m);state.page.coverSrc=m.src||'';const gallery=$('#cms-gallery');if(gallery)gallery.firstElementChild.innerHTML=hubCoverMarkup();const preview=$('#hub-cover-preview');if(preview)preview.innerHTML=hubCoverMarkup();persist();toast('Capa atualizada. Preferência: 1600×900 no desktop e 1080×1350 no mobile.');},
  'media-filter':el=>{state.mediaFilter=el.dataset.value;rerender();},
  'upload-media':()=>$('#media-upload').click(),
  'media-detail':el=>mediaModal(el.dataset.id),
@@ -1071,6 +1204,10 @@ const actions={
  'plans':plansModal,
  'toggle-notify':el=>{state.notify[el.dataset.id]=!state.notify[el.dataset.id];el.classList.toggle('on',state.notify[el.dataset.id]);el.setAttribute('aria-checked',String(state.notify[el.dataset.id]));},
  'save-settings':()=>{state.profile=$('#settings-name').value.trim()||'Matheus';setWorkspaceSiteName(state.brand,$('#settings-workspace').value.trim()||state.brand);persist();rerender();toast('Preferências de '+state.brand+' salvas neste navegador.');},
+ 'pick-template':el=>{const id=el.dataset.id;const input=$('#settings-template-id');if(input)input.value=id;$$('.template-pick').forEach(function(card){const on=card.dataset.id===id;card.classList.toggle('is-active',on);card.setAttribute('aria-selected',on?'true':'false');const badge=card.querySelector('.template-pick-badge');if(on&&!badge){const media=card.querySelector('.template-pick-media');if(media){const span=document.createElement('span');span.className='template-pick-badge';span.innerHTML=icon('check',12)+' Ativo';media.appendChild(span);}}if(!on&&badge)badge.remove();});},
+ 'preview-template':el=>previewTemplateModal(el.dataset.id),
+ 'back-brand-heart':()=>workspaceSettingsModal(),
+ 'use-template':el=>{const id=el.dataset.id;if(window.KeepBrand&&window.KeepBrand.saveHeart){const current=window.KeepBrand.getHeart(state.brand);window.KeepBrand.saveHeart(state.brand,Object.assign({},current,{templateId:id}));}workspaceSettingsModal();toast('Template '+id+' selecionado. Salve o Brand Heart se mudar mais campos.');},
  'pick-author-photo':()=>$('#settings-author-file')?.click(),
  'pick-style-ref':()=>$('#settings-style-file')?.click(),
  'clear-attach':el=>{const target=el.dataset.target;if(target==='authorPhoto'){const input=$('#settings-author-photo');if(input)input.value='';}if(target==='styleRef'){const input=$('#settings-style-ref');if(input)input.value='';}if(target==='brandImage'){const input=$('#settings-brand-image');if(input)input.value='';setWorkspaceBrandImage(state.brand,'');persist();}if(window.KeepBrand&&window.KeepBrand.saveHeart&&(target==='authorPhoto'||target==='styleRef')){const current=window.KeepBrand.getHeart(state.brand);const next=Object.assign({},current,{voice:Object.assign({},current.voice),imagery:Object.assign({},current.imagery)});if(target==='authorPhoto')next.voice.authorPhoto='';if(target==='styleRef')next.imagery.styleRef='';window.KeepBrand.saveHeart(state.brand,next);}if(document.getElementById('workspace-settings-form'))workspaceSettingsModal();else rerender();toast('Anexo removido.');},
@@ -1153,6 +1290,7 @@ document.addEventListener('input',e=>{
  if(el.id==='media-search'){state.mediaSearch=el.value;refreshResults('#media-results',mediaResults);}
  if(el.id==='command-search')refreshResults('#command-results',()=>commandResults(el.value));
  if(el.id==='cms-title'){state.page.title=el.value;$('#cms-live-title').textContent=el.value;}
+ if(el.id==='hub-search'){state.page.hubSearch=el.value;const cards=$('#hub-cards');if(cards)cards.innerHTML=articlesHomeCards();}
  if(el.id==='cms-description'){state.page.description=el.value;$('#cms-live-description').textContent=el.value;}
  if(el.id==='cms-live-title'){state.page.title=el.innerText;$('#cms-title').value=el.innerText;}
  if(el.id==='cms-live-description'){state.page.description=el.innerText;$('#cms-description').value=el.innerText;}
@@ -1162,6 +1300,18 @@ document.addEventListener('change',e=>{
  if(e.target.matches&&e.target.matches('[data-keep-bridge-stack]')){const form=e.target.closest('[data-keep-connector-form]');if(form&&window.KeepConnectors&&window.KeepConnectors.syncGuide)window.KeepConnectors.syncGuide(form);}
 
  
+ if(e.target.id==='cms-accent'){state.page.accentColor=e.target.value;const site=$('#cms-site');if(site)site.style.setProperty('--hub-accent',e.target.value);$$('.hub-swatch').forEach(s=>s.classList.toggle('is-active',(s.dataset.value||'').toLowerCase()===String(e.target.value).toLowerCase()));persist();}
+ if(e.target.id==='hub-cover-upload'&&e.target.files&&e.target.files[0]){
+  const file=e.target.files[0];
+  if(!file.type.startsWith('image/')){toast('Envie uma imagem (JPG, PNG ou WebP).');return;}
+  if(file.size>1800000){toast('Use uma imagem de até 1,5 MB.');return;}
+  const reader=new FileReader();
+  reader.onload=()=>{const dataUrl=String(reader.result||'');const item={id:'cover-'+Date.now(),name:file.name,kind:'Imagens',size:file.size>1048576?(file.size/1048576).toFixed(1)+' MB':Math.round(file.size/1024)+' KB',date:'Capa do hub',src:dataUrl,color:'#f0f2fc',icon:'image'};state.media.unshift(item);state.page.coverSrc=dataUrl;state.page.imageId=item.id;const gallery=$('#cms-gallery');if(gallery)gallery.firstElementChild.innerHTML=hubCoverMarkup();const preview=$('#hub-cover-preview');if(preview)preview.innerHTML=hubCoverMarkup();persist();toast('Capa enviada. Preferência: 1600×900 no desktop e 1080×1350 no mobile.');};
+  reader.onerror=()=>toast('Não foi possível ler a imagem.');
+  reader.readAsDataURL(file);
+  e.target.value='';
+  return;
+ }
  if(e.target.id==='radar-lang')refreshResults('#radar-results',radarResults);
  if(e.target.id==='media-upload'){
   Array.from(e.target.files).forEach((f,i)=>{if(!/^(image\/|video\/|application\/pdf)/.test(f.type)){toast('Este tipo de arquivo não faz parte da biblioteca demonstrativa.');return;}state.media.push({id:'local-'+Date.now()+'-'+i,name:f.name,kind:f.type.startsWith('image')?'Imagens':f.type.startsWith('video')?'Vídeos':'Documentos',size:f.size>1048576?(f.size/1048576).toFixed(1)+' MB':Math.round(f.size/1024)+' KB',date:'Adicionado nesta sessão',src:URL.createObjectURL(f),color:'#f0f2fc',icon:f.type.startsWith('image')?'image':f.type.startsWith('video')?'video':'file'});});state.mediaFilter='Todos';refreshResults('#media-results',mediaResults);toast('Arquivos adicionados à demonstração desta sessão.');
@@ -1240,7 +1390,7 @@ document.addEventListener('submit',e=>{
  if(form.id==='onboard-goal'){go('/app/'+data.get('goal'));toast('Vamos começar por aqui. Os exemplos estão no workspace '+state.brand+'.');}
  if(form.id==='new-article-form'){
   const title=String(data.get('topic')).trim();if(!title)return;
-  state.articleLang=primaryLanguage(String(data.get('lang')||''))||primaryLanguage((currentWorkspace().brandData&&currentWorkspace().brandData.langs)||'pt-PT');
+  state.articleLang=primaryLanguage(String(data.get('lang')||''))||primaryLanguage((currentWorkspace().brandData&&currentWorkspace().brandData.langs)||'pt-BR');
   state.articleTitle=title;state.articleHtml=state.drafts.find(d=>d.title===title&&draftBrand(d)===state.brand)?.html||defaultArticle(title);
   modal('Uma boa ideia está tomando forma.','<div class="generation-state"><img src="' + KEEP_ASSET_URLS["assets/keep-mascot.png"] + '" alt=""><h3>Organizando o ponto de partida.</h3><p>Pergunta, estrutura e um caminho para a sua revisão.</p><div class="progress-track"><i></i></div><p class="fine-print">Preparando um rascunho demonstrativo.</p></div>');
   generationTimer=setTimeout(()=>{generationTimer=null;closeModal();go('/app/writer');if(currentRoute==='app/writer')rerender();toast('Seu exemplo está pronto. Agora ele ganha o seu olhar.');},2400);
