@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  <title>Confirme seu e-mail no Keep</title>
+  <!--
+    Keep · Confirm signup (Supabase / Lovable Auth)
+    Subject: Confirme seu e-mail no Keep
+    Tokens: {{ .ConfirmationURL }}  {{ .Email }}  {{ .SiteURL }}
+  -->
+</head>
+<body style="margin:0;padding:0;background-color:#f6f7fb;-webkit-text-size-adjust:100%;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">
+    Um clique e o painel do Keep abre. Confirme {{ .Email }}.
+  </div>
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f6f7fb;">
+    <tr>
+      <td align="center" style="padding:40px 16px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="560" style="width:100%;max-width:560px;">
+
+          <!-- Brand -->
+          <tr>
+            <td align="left" style="padding:0 8px 28px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:700;letter-spacing:-0.04em;color:#221c7a;line-height:1;">
+                    Keep
+                  </td>
+                  <td width="10"></td>
+                  <td style="font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:#4b6bfb;">
+                    Editorial OS
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Card -->
+          <tr>
+            <td style="background-color:#ffffff;border:1px solid #e8e9f1;border-radius:18px;overflow:hidden;box-shadow:0 16px 55px rgba(36,32,118,0.06);">
+
+              <!-- Indigo top band -->
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                <tr>
+                  <td style="background-color:#221c7a;padding:28px 36px;">
+                    <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;letter-spacing:0.13em;text-transform:uppercase;color:#b4bfff;">
+                      Bom ter você por aqui
+                    </p>
+                    <h1 style="margin:12px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:28px;font-weight:700;letter-spacing:-0.04em;line-height:1.2;color:#ffffff;">
+                      Confirme seu e-mail<br>para abrir o Keep.
+                    </h1>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Body -->
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                <tr>
+                  <td style="padding:36px 36px 12px;font-family:Arial,Helvetica,sans-serif;color:#191932;">
+                    <p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#77788b;">
+                      Criamos a conta para
+                      <strong style="color:#221c7a;font-weight:600;">{{ .Email }}</strong>.
+                      Um clique confirma o endereço e libera o painel.
+                    </p>
+                    <p style="margin:0 0 28px;font-size:14px;line-height:1.7;color:#77788b;">
+                      Sem farm. Sem personagem no meio. Só a próxima boa ideia, com a sua aprovação.
+                    </p>
+
+                    <!-- CTA -->
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td align="center" bgcolor="#4b6bfb" style="border-radius:10px;">
+                          <a href="{{ .ConfirmationURL }}" target="_blank"
+                             style="display:inline-block;padding:14px 28px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;letter-spacing:-0.01em;">
+                            Confirmar e-mail
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+
+                    <p style="margin:28px 0 0;font-size:12px;line-height:1.7;color:#9192a3;">
+                      Se o botão não abrir, use este link:<br>
+                      <a href="{{ .ConfirmationURL }}" style="color:#4b6bfb;word-break:break-all;text-decoration:underline;">{{ .ConfirmationURL }}</a>
+                    </p>
+                  </td>
+                </tr>
+
+                <!-- Soft note -->
+                <tr>
+                  <td style="padding:8px 36px 32px;">
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#eef1ff;border-radius:10px;">
+                      <tr>
+                        <td style="padding:14px 16px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.65;color:#5a5f8a;">
+                          Conta confirmada abre o painel. Se você não pediu essa conta, ignore este e-mail.
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td align="center" style="padding:28px 8px 8px;font-family:Arial,Helvetica,sans-serif;">
+              <p style="margin:0 0 8px;font-size:11px;line-height:1.6;color:#9192a3;">
+                Keep · Editorial OS · Multi-marca · Europa-first
+              </p>
+              <p style="margin:0;font-size:10px;line-height:1.6;color:#a0a1af;">
+                <a href="{{ .SiteURL }}" style="color:#636378;text-decoration:none;">{{ .SiteURL }}</a>
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
