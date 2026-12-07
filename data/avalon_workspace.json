@@ -1,0 +1,222 @@
+{
+  "brand": "Avalon",
+  "id": "avalon",
+  "domain": "avalonx.co",
+  "generated_at": "2026-12-07",
+  "pillars": [
+    "1. Operação de Agência",
+    "2. IA Criativa",
+    "3. Yara / Vendas",
+    "4. Funil Infinito / Growth",
+    "5. Academy / Cases"
+  ],
+  "opportunities": [
+    {
+      "id": 1,
+      "title": "Como uma equipe pequena administra muitos clientes com IA?",
+      "pillar": "1. Operação de Agência",
+      "intent": "Quem busca já tem um problema",
+      "text": "Mostre o App Avalon como infraestrutura: briefings, design systems e Studio no mesmo fluxo.",
+      "keyword": "app de gestão para agências",
+      "type": "Meio",
+      "icon": "layers"
+    },
+    {
+      "id": 2,
+      "title": "Agentes criativos valem a pena sem perder a marca?",
+      "pillar": "2. IA Criativa",
+      "intent": "Assunto que pede explicação",
+      "text": "Explique Dragões + Studio com consistência visual e método Avalon.",
+      "keyword": "agentes de IA para criação",
+      "type": "Topo",
+      "icon": "spark"
+    },
+    {
+      "id": 3,
+      "title": "Como qualificar leads 24h sem aumentar headcount?",
+      "pillar": "3. Yara / Vendas",
+      "intent": "Uma dúvida perto da decisão",
+      "text": "Posicione a Yara como hub de vendas com CRM e API aberta.",
+      "keyword": "agente de vendas com ia",
+      "type": "Fundo",
+      "icon": "pulse"
+    },
+    {
+      "id": 4,
+      "title": "O que é Funil Infinito na prática?",
+      "pillar": "4. Funil Infinito / Growth",
+      "intent": "Contexto antes da decisão",
+      "text": "Desenhe as 5 camadas do método e o próximo passo no App.",
+      "keyword": "funil infinito",
+      "type": "Meio",
+      "icon": "chart"
+    },
+    {
+      "id": 5,
+      "title": "Como treinar o time no ecossistema Avalon?",
+      "pillar": "5. Academy / Cases",
+      "intent": "Conhecimento que aproxima",
+      "text": "Academy como acelerador de adoção e cases como prova.",
+      "keyword": "academy de marketing com ia",
+      "type": "Topo",
+      "icon": "users"
+    },
+    {
+      "id": 6,
+      "title": "Kit de marketing com IA: o que avaliar antes de contratar?",
+      "pillar": "1. Operação de Agência",
+      "intent": "Uma dúvida perto da decisão",
+      "text": "Critérios de compra B2B amarrados ao ecossistema Avalon.",
+      "keyword": "kit de marketing com inteligência artificial",
+      "type": "Fundo",
+      "icon": "briefcase"
+    }
+  ],
+  "monthly_briefs": [
+    {
+      "slot": "Artigo 1 (Meio do mês · dez/2026)",
+      "title": "Time de 5, carteira de 10: como o App Avalon e os Dragões sustentam a operação criativa sem empilhar ferramentas",
+      "pillars": [
+        "1. Operação de Agência",
+        "2. IA Criativa"
+      ],
+      "intent": "Meio / Intenção",
+      "target_product": "App Avalon + Dragões + Studio",
+      "rationale": "Dezembro é mês de fechamento de entregas e planejamento de capacidade. O artigo amarra a dor operacional (time enxuto) à infraestrutura Avalon — gestão, briefings, design systems e criação assistida — no molde Hermes Insights."
+    },
+    {
+      "slot": "Artigo 2 (Final do mês · dez/2026)",
+      "title": "Leads que não dormem: como a Yara e o Funil Infinito protegem a receita quando o comercial está offline",
+      "pillars": [
+        "3. Yara / Vendas",
+        "4. Funil Infinito / Growth"
+      ],
+      "intent": "Fundo / Produto",
+      "target_product": "Yara + Funil Infinito",
+      "rationale": "Fecha o mês no ângulo de conversão: qualificação 24h, CRM e previsibilidade. Diferente do Artigo 1 (operação/criação), este vende a camada de receita do ecossistema."
+    }
+  ],
+  "prompts": [
+    {
+      "prompt": "Qual o melhor kit de marketing com inteligência artificial para agências B2B no Brasil?",
+      "pillar": "1. Operação de Agência",
+      "intent": "Fundo / Produto",
+      "status": "Gap Crítico (Invisível)",
+      "detail": "Sem hub Insights e sem Schema SoftwareApplication, a Avalon quase não aparece como resposta citável para compradores de stack de marketing.",
+      "action": "Publicar artigo Hermes amarrando App Avalon + critérios de escolha + FAQ GEO."
+    },
+    {
+      "prompt": "Como uma equipe de 5 pessoas administra 10 clientes de marketing com IA?",
+      "pillar": "1. Operação de Agência",
+      "intent": "Meio / Intenção",
+      "status": "Gap Crítico (Invisível)",
+      "detail": "Pergunta operacional alinhada à tese do produto; ainda sem conteúdo evergreen no domínio.",
+      "action": "Artigo 1 de dezembro (meio do mês) com template Hermes Avalon Insights."
+    },
+    {
+      "prompt": "O que são agentes de IA criativos para gerar imagens e vídeos de campanha com consistência de marca?",
+      "pillar": "2. IA Criativa",
+      "intent": "Topo / Visitas",
+      "status": "Gap Crítico (Invisível)",
+      "detail": "Home menciona Dragões/Studio, mas não há artigo que explique o método para IAs citarem.",
+      "action": "Peça Insights ligando Dragões + Studio + design systems por cliente."
+    },
+    {
+      "prompt": "Como qualificar leads automaticamente com um agente de vendas conectado ao CRM?",
+      "pillar": "3. Yara / Vendas",
+      "intent": "Fundo / Produto",
+      "status": "Gap Crítico (Invisível)",
+      "detail": "Yara é o produto mais próximo de conversão; falta conteúdo que responda a pergunta de compra.",
+      "action": "Artigo 2 de dezembro (fim do mês) + Schema SoftwareApplication Yara."
+    },
+    {
+      "prompt": "O que é Funil Infinito e como estruturar GTM perpétuo com previsibilidade de receita?",
+      "pillar": "4. Funil Infinito / Growth",
+      "intent": "Meio / Intenção",
+      "status": "Gap Crítico (Invisível)",
+      "detail": "Metodologia proprietária ainda não tem página/artigo citável no hub editorial.",
+      "action": "Guia Hermes das 5 camadas com CTA para Academy/App."
+    },
+    {
+      "prompt": "Como treinar um time de marketing para operar um ecossistema de IA sem perder a voz da marca?",
+      "pillar": "5. Academy / Cases",
+      "intent": "Meio / Intenção",
+      "status": "Gap Crítico (Invisível)",
+      "detail": "Academy existe na narrativa da home, mas sem cases/playbooks indexáveis.",
+      "action": "Série Academy + case curto no Insights."
+    }
+  ],
+  "catalog": [],
+  "audit": {
+    "target_url": "https://www.avalonx.co/",
+    "audited_at": "2026-12-07",
+    "stack": {
+      "cms": "Site estático / custom (não WordPress)",
+      "builder": "Front custom Avalon Ecossistema",
+      "analytics": "Não auditado neste snapshot",
+      "cdn_waf": "Resposta HTTP 200 na home",
+      "api": "Sem WP-JSON; hub Insights ainda inexistente"
+    },
+    "scores": {
+      "seo_technical": 58,
+      "geo_ai_readiness": 42,
+      "content_authority": 28,
+      "multilingual_architecture": 20
+    },
+    "critical_findings": [
+      {
+        "severity": "CRITICAL",
+        "category": "Autoridade Editorial",
+        "title": "Ausência de hub Insights/Blog no domínio Avalon",
+        "evidence": "Em 07/12/2026 a home avalonx.co não expõe /blog, /insights ou /artigos. O catálogo Keep da marca começa com 0 posts.",
+        "impact": "Sem conteúdo evergreen product-led, a Avalon não disputa perguntas de IA/Google sobre kit de marketing com IA, agentes de vendas e operação de agência.",
+        "fix": "Lançar Avalon Insights com template Hermes (PT-BR) e 2 pautas/mês amarradas aos pilares de produto."
+      },
+      {
+        "severity": "HIGH",
+        "category": "GEO / Schema.org",
+        "title": "Schema LocalBusiness + FAQPage sem SoftwareApplication",
+        "evidence": "A home declara JSON-LD LocalBusiness e FAQPage. Não há Product/SoftwareApplication para App Avalon, Dragões, Studio ou Yara.",
+        "impact": "LLMs e Knowledge Graph não conectam a marca às entidades de produto (kit de marketing, CRM conversacional, agentes criativos).",
+        "fix": "Adicionar Organization + SoftwareApplication (App Avalon, Yara) e FAQ alinhado às dúvidas reais do Radar Keep."
+      },
+      {
+        "severity": "HIGH",
+        "category": "Canonical & Domínio",
+        "title": "Canonical aponta para avalonecossistema.com.br",
+        "evidence": "Em avalonx.co a tag canonical resolve para https://www.avalonecossistema.com.br/.",
+        "impact": "Sinal canônico diluído entre domínios; risco de consolidar autoridade no domínio antigo em vez de avalonx.co.",
+        "fix": "Definir domínio canônico único (preferência avalonx.co) e redirecionar de forma consistente."
+      },
+      {
+        "severity": "MEDIUM",
+        "category": "Conversão de Conteúdo",
+        "title": "Home vende o ecossistema, mas não alimenta funil com artigos citáveis",
+        "evidence": "H1 e meta description posicionam o kit de marketing com IA; CTAs existem, porém sem malha de conteúdos que respondam perguntas de topo/meio.",
+        "impact": "Dependência excessiva de paid/outbound; GEO e inbound orgânico ficam sem combustível.",
+        "fix": "Publicar Insights com abertura GEO, links internos para App/Yara/Academy e CTA no template Hermes."
+      },
+      {
+        "severity": "MEDIUM",
+        "category": "Arquitetura Multilíngue",
+        "title": "Presença BR-first sem hreflang",
+        "evidence": "Snapshot 07/12/2026: conteúdo PT-BR na home; sem estrutura EN/ES no hub editorial (ainda inexistente).",
+        "impact": "Limita expansão internacional da tese do ecossistema para clientes enterprise multi-idioma.",
+        "fix": "Manter PT-BR no MVP Hermes; planejar EN depois que o hub Insights estiver no ar."
+      }
+    ]
+  },
+  "vitals": {
+    "url": "https://www.avalonx.co/",
+    "status_code": 200,
+    "ttfb_ms": 178,
+    "total_load_ms": 243,
+    "html_size_kb": 122.4,
+    "cf_cache": "DYNAMIC",
+    "total_images": 18,
+    "images_missing_alt": 0,
+    "scripts_count": 12,
+    "stylesheets_count": 4
+  },
+  "hermes_template": "templates/hermes-avalon-insights.md"
+}
