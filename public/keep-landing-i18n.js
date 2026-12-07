@@ -2,10 +2,10 @@
   'use strict';
 
   var LANGS = [
-    { id: 'en', label: 'EN', name: 'English' },
-    { id: 'de', label: 'DE', name: 'Deutsch' },
-    { id: 'nl', label: 'NL', name: 'Nederlands' },
-    { id: 'fr', label: 'FR', name: 'Français' }
+    { id: 'en', label: 'EN', name: 'English', flag: '🇬🇧' },
+    { id: 'de', label: 'DE', name: 'Deutsch', flag: '🇩🇪' },
+    { id: 'nl', label: 'NL', name: 'Nederlands', flag: '🇳🇱' },
+    { id: 'fr', label: 'FR', name: 'Français', flag: '🇫🇷' }
   ];
 
   var copy = {};

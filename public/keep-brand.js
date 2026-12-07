@@ -19,15 +19,56 @@
     voice: Object.freeze({
       tone: 'direto, técnico, sem jargão vazio',
       person: 'você',
+      authorName: '',
+      authorPhoto: '',
       forbidden: Object.freeze(['travessão longo', 'promessas milagrosas']),
       cta: 'próximo passo concreto'
     }),
     imagery: Object.freeze({
       style: 'foto real / produto / editorial clean',
+      styleRef: '',
       ratio: '16:9',
       palette: Object.freeze(['#221C7A', '#4B6BFB', '#F6F7FB'])
     }),
     templateId: 'ebookgpt'
+  });
+
+  const SEED_BY_WORKSPACE = Object.freeze({
+    Adfert: BASE_HEART,
+    Intrivia: Object.freeze({
+      voice: Object.freeze({
+        tone: 'técnico, próximo do campo, sem exagero',
+        person: 'você',
+        authorName: '',
+        authorPhoto: '',
+        forbidden: Object.freeze(['travessão longo', 'promessas milagrosas']),
+        cta: 'próximo passo concreto'
+      }),
+      imagery: Object.freeze({
+        style: 'foto de lavoura / produto / luz natural',
+        styleRef: '',
+        ratio: '16:9',
+        palette: Object.freeze(['#1F4D3A', '#4B6BFB', '#F3F7F4'])
+      }),
+      templateId: 'editorial'
+    }),
+    Avalon: Object.freeze({
+      voice: Object.freeze({
+        tone: 'claro, operador, sem hype de IA',
+        person: 'você',
+        authorName: '',
+        authorPhoto: '',
+        forbidden: Object.freeze(['travessão longo', 'jargão de marketing vazio']),
+        cta: 'abrir o App Avalon'
+      }),
+      imagery: Object.freeze({
+        style: 'UI produto / editorial clean / studio Avalon',
+        styleRef: '',
+        ratio: '16:9',
+        palette: Object.freeze(['#221C7A', '#4B6BFB', '#F6F7FB'])
+      }),
+      templateId: 'ebookgpt'
+    })
   });
 
   function isObject(value) {
@@ -48,24 +89,32 @@
     return TEMPLATE_IDS.has(value) ? value : BASE_HEART.templateId;
   }
 
-  function defaultHeart(partial) {
+  function seedHeart(workspaceName) {
+    return SEED_BY_WORKSPACE[workspaceName] || BASE_HEART;
+  }
+
+  function defaultHeart(partial, workspaceName) {
+    const seed = seedHeart(workspaceName || '');
     const source = isObject(partial) ? partial : {};
     const voice = isObject(source.voice) ? source.voice : {};
     const imagery = isObject(source.imagery) ? source.imagery : {};
 
     return {
       voice: {
-        tone: text(voice.tone, BASE_HEART.voice.tone),
-        person: text(voice.person, BASE_HEART.voice.person),
-        forbidden: stringList(voice.forbidden, BASE_HEART.voice.forbidden),
-        cta: text(voice.cta, BASE_HEART.voice.cta)
+        tone: text(voice.tone, seed.voice.tone),
+        person: text(voice.person, seed.voice.person),
+        authorName: text(voice.authorName, seed.voice.authorName || ''),
+        authorPhoto: text(voice.authorPhoto, seed.voice.authorPhoto || ''),
+        forbidden: stringList(voice.forbidden, seed.voice.forbidden.slice ? seed.voice.forbidden.slice() : seed.voice.forbidden),
+        cta: text(voice.cta, seed.voice.cta)
       },
       imagery: {
-        style: text(imagery.style, BASE_HEART.imagery.style),
-        ratio: text(imagery.ratio, BASE_HEART.imagery.ratio),
-        palette: stringList(imagery.palette, BASE_HEART.imagery.palette)
+        style: text(imagery.style, seed.imagery.style),
+        styleRef: text(imagery.styleRef, seed.imagery.styleRef || ''),
+        ratio: text(imagery.ratio, seed.imagery.ratio),
+        palette: stringList(imagery.palette, seed.imagery.palette.slice ? seed.imagery.palette.slice() : seed.imagery.palette)
       },
-      templateId: templateId(source.templateId)
+      templateId: templateId(source.templateId || seed.templateId)
     };
   }
 
@@ -88,13 +137,13 @@
     const key = workspaceKey(workspaceName);
     const document = readDocument();
     const hearts = isObject(document.brandHearts) ? document.brandHearts : {};
-    return defaultHeart(hearts[key]);
+    return defaultHeart(hearts[key], key);
   }
 
   function saveHeart(workspaceName, heart) {
     const key = workspaceKey(workspaceName);
     const document = readDocument();
-    const normalized = defaultHeart(heart);
+    const normalized = defaultHeart(heart, key);
     document.brandHearts = isObject(document.brandHearts) ? document.brandHearts : {};
     document.brandHearts[key] = normalized;
 
@@ -104,7 +153,7 @@
       throw new Error('Não foi possível salvar o Brand Heart neste navegador.');
     }
 
-    return defaultHeart(normalized);
+    return defaultHeart(normalized, key);
   }
 
   function escapeHtml(value) {
@@ -253,7 +302,8 @@
       '<h3>Guia rápido da voz</h3>' +
       '<ul>' +
         '<li><strong>Tom:</strong> ' + escapeHtml(normalized.voice.tone) + '</li>' +
-        '<li><strong>Pessoa:</strong> ' + escapeHtml(normalized.voice.person) + '</li>' +
+        '<li><strong>Autor:</strong> ' + escapeHtml(normalized.voice.authorName || 'ainda sem nome') + '</li>' +
+        '<li><strong>Pessoa gramatical:</strong> ' + escapeHtml(normalized.voice.person) + '</li>' +
         '<li><strong>Evite:</strong> ' + forbidden + '</li>' +
         '<li><strong>Feche com:</strong> ' + escapeHtml(normalized.voice.cta) + '</li>' +
       '</ul>' +
