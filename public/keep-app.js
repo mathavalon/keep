@@ -54,7 +54,18 @@ function btn(label,action,cls='',ico='arrow',data=''){return '<button class="btn
 function routeLink(label,route,cls='btn',ico='arrow'){return '<a class="'+cls+'" href="/'+route+'">'+label+(ico?icon(ico,15):'')+'</a>';}
 function savedRead(){try{return JSON.parse(localStorage.getItem('keep-ui-v1')||'{}');}catch{return {};}}
 const saved=savedRead();
-const bootBrand=(()=>{let q=null;try{q=new URLSearchParams(location.search).get('brand');}catch(e){} if(q&&['Adfert','Intrivia','Avalon'].includes(q)) return q; if(saved.brand&&['Adfert','Intrivia','Avalon'].includes(saved.brand)) return saved.brand; return 'Adfert';})();
+function sessionEmail(){try{return String(window.KeepAuth&&window.KeepAuth.session&&window.KeepAuth.session.user&&window.KeepAuth.session.user.email||'').toLowerCase();}catch(e){return '';}}
+function canSeeAvalon(){
+ const email=sessionEmail();
+ if(/@(avalonx8\.com|avalonx\.co|avalonecossistema\.com\.br)$/i.test(email)) return true;
+ if(window.KeepAuth&&window.KeepAuth.preview){
+  try{const q=(new URLSearchParams(location.search).get('brand')||'').toLowerCase(); return q==='avalon';}catch(e){return false;}
+ }
+ return false;
+}
+function visibleWorkspaceNames(){return canSeeAvalon()?['Adfert','Intrivia','Avalon']:['Adfert','Intrivia'];}
+function clampBrand(name){const allowed=visibleWorkspaceNames(); return allowed.includes(name)?name:allowed[0];}
+const bootBrand=(()=>{let q=null;try{q=new URLSearchParams(location.search).get('brand');}catch(e){} if(q&&['Adfert','Intrivia','Avalon'].includes(q)) return clampBrand(q); if(saved.brand&&['Adfert','Intrivia','Avalon'].includes(saved.brand)) return clampBrand(saved.brand); return 'Adfert';})();
 const state={brand:bootBrand,plan:saved.plan||'Growth',profile:saved.profile||'Matheus',drafts:saved.drafts||[],page:saved.page||{title:'Tecnologia que faz o campo ir além.',description:'Soluções que aproximam conhecimento, inovação e produtividade. Conheça o que podemos construir juntos.'},connections:saved.connections||{WordPress:true},siteName:saved.siteName||'Adfert',notify:saved.notify||{opportunities:true,articles:true,summary:false},articleHtml:saved.articleHtml||'',articleTitle:saved.articleTitle||'',media:[],radarPillar:'Todos',radarTab:'opportunities',radarSearch:'',articleSearch:'',articleFilter:'Todos',mediaFilter:'Todos',mediaSearch:'',promptEngine:'Todos',promptSearch:'',promptTab:'ia',chartPeriod:'6m',cmsDevice:'desktop',cmsPage:'Página inicial',mobileMenu:false,appSidebar:false,tour:0,onboardStep:1};
 function persist(){try{localStorage.setItem('keep-ui-v1',JSON.stringify({brand:state.brand,plan:state.plan,profile:state.profile,drafts:state.drafts,page:state.page,connections:state.connections,siteName:state.siteName,notify:state.notify,articleHtml:state.articleHtml,articleTitle:state.articleTitle}));}catch{toast('O navegador não permitiu salvar as alterações nesta sessão.');}}
 function brandQuery(){try{return new URLSearchParams(location.search).get('brand');}catch(e){return null;}}
@@ -63,8 +74,9 @@ const workspaces={"Adfert": {"brandData": {"pt": 40, "total": 114, "intents": 23
 let brandData={}, pillars=[], opportunities=[], catalog=[], prompts=[];
 function currentWorkspace(){return workspaces[state.brand]||workspaces.Adfert;}
 function syncWorkspace(){
+ state.brand=clampBrand(state.brand);
  const w=currentWorkspace();
- brandData=Object.fromEntries(WORKSPACE_NAMES.map(n=>[n,workspaces[n].brandData]));
+ brandData=Object.fromEntries(visibleWorkspaceNames().map(n=>[n,workspaces[n].brandData]));
  pillars=w.pillars; opportunities=w.opportunities; catalog=w.catalog; prompts=w.prompts;
  if(!state.page||state.page._workspace!==state.brand){state.page=Object.assign({},w.pageDefault,{_workspace:state.brand});}
 }
@@ -282,13 +294,21 @@ function plansModal(){modal('Cada negócio tem seu ritmo.','<p>Explore os format
 function connectModal(name){modal(name+' e Keep.','<p>Veja como será o ponto de encontro entre o Keep e '+name+'. Nesta demonstração, o status muda apenas neste navegador.</p><form id="connect-form" data-name="'+name+'"><label class="field"><span>'+(name==='WordPress'?'Endereço do site':'Identificação da conexão')+'</span><input name="domain" placeholder="'+(name==='WordPress'?'seusite.com.br':'Meu workspace')+'" value="'+(name==='WordPress'?brandData[state.brand].domain:'')+'" required></label><div class="modal-note">Nenhuma senha, token ou conta real é necessária para explorar este fluxo.</div><button type="submit" class="btn wide" style="margin-top:20px">'+(state.connections[name]?'Salvar configuração demonstrativa':'Simular conexão')+' '+icon('link',15)+'</button></form>'+(state.connections[name]?'<button class="btn ghost small wide" style="margin-top:12px" data-action="disconnect" data-name="'+name+'">Desconectar demonstração</button>':''));}
 function commandModal(){modal('','<div class="command-input">'+icon('search',20)+'<input id="command-search" placeholder="O que você quer encontrar?" aria-label="Buscar telas" autofocus><kbd style="font-size:9px;color:#aab0c4">ESC</kbd></div><div class="command-results" id="command-results">'+commandResults('')+'</div>');$('.modal-head').style.display='none';$('.modal-body').style.padding='0';}
 function commandResults(q){const routes=[...navItems,['settings','gear','Configurações'],['home','external','Site do Keep']].filter(n=>n[2].toLowerCase().includes(q.toLowerCase()));return routes.length?routes.map(n=>'<a class="command-result" href="'+(n[0]==='home'?'/':'/app/'+n[0])+'">'+icon(n[1],17)+n[2]+icon('arrow',13)+'</a>').join(''):empty('Nada com esse nome.','Tente “artigos”, “radar” ou “editor”.');}
-function compareModal(){modal('Três marcas. Um olhar mais claro.','<div class="compare-grid"><div class="head">O que observar</div><div class="head">Adfert</div><div class="head">Intrivia</div><div class="head">Avalon</div>'+[['Artigos PT','40','18','0'],['Total URLs','114','18','0'],['GEO /100','35','48','42'],['Autoridade','84','76','28'],['Idiomas','PT · EN · ES','PT-BR','PT-BR'],['TTFB','168 ms','269 ms','178 ms']].map(r=>r.map(v=>'<div>'+v+'</div>').join('')).join('')+'</div><p class="fine-print">Adfert/Intrivia: handoff. Avalon: snapshot 07/12/2026.</p>',btn('Voltar ao painel','close-modal','',''),true);}
+function compareModal(){
+ const showAvalon=canSeeAvalon();
+ const heads=showAvalon?['O que observar','Adfert','Intrivia','Avalon']:['O que observar','Adfert','Intrivia'];
+ const rows=showAvalon
+  ?[['Artigos PT','40','18','0'],['Total URLs','114','18','0'],['GEO /100','35','48','42'],['Autoridade','84','76','28'],['Idiomas','PT · EN · ES','PT-BR','PT-BR'],['TTFB','168 ms','269 ms','178 ms']]
+  :[['Artigos PT','40','18'],['Total URLs','114','18'],['GEO /100','35','48'],['Autoridade','84','76'],['Idiomas','PT · EN · ES','PT-BR'],['TTFB','168 ms','269 ms']];
+ modal(showAvalon?'Três marcas. Um olhar mais claro.':'Duas marcas. Um olhar mais claro.','<div class="compare-grid">'+heads.map(h=>'<div class="head">'+h+'</div>').join('')+rows.map(r=>r.map(v=>'<div>'+v+'</div>').join('')).join('')+'</div><p class="fine-print">'+(showAvalon?'Adfert/Intrivia: handoff. Avalon: snapshot 07/12/2026.':'Adfert e Intrivia: handoff do Grupo Indorama.')+'</p>',btn('Voltar ao painel','close-modal','',''),true);
+}
 function go(path){
  if(location.pathname===path){route();return;}
  history.pushState(null,'',path);
  route();
 }
 function route(){
+ syncWorkspace();
  const path=(location.pathname.replace(/\/+$/,'')||'/');
  const hash=location.hash;
  const root=appRoot();
@@ -313,7 +333,7 @@ function route(){
   if(session&&session.user.email)state.profile=session.user.email;
   const page=parts[1]||'overview';
   const realPages={overview:'1',radar:'2',prompts:'3',audit:'4'};
-  if(realPages[page]){currentRoute='app/'+page;root.innerHTML='<iframe title="Painel Keep" src="/painel.html#'+realPages[page]+'" style="display:block;width:100%;height:100dvh;border:0"></iframe>';return;}
+  if(realPages[page]){currentRoute='app/'+page;root.innerHTML='<iframe title="Painel Keep" src="/painel.html?brand='+encodeURIComponent(state.brand.toLowerCase())+'&audience='+(canSeeAvalon()?'full':'agro')+'#'+realPages[page]+'" style="display:block;width:100%;height:100dvh;border:0"></iframe>';return;}
   const screens={overview,radar,prompts:promptPage,audit:auditPage,articles:articlesPage,writer:writerPage,editor:editorPage,media:mediaPage,integrations:integrationsPage,plan:planPage,settings:settingsPage};
   currentRoute='app/'+page;document.title='Keep — '+(navItems.find(n=>n[0]===page)?.[2]||(page==='writer'?'Editor de artigo':'Configurações'));
   root.innerHTML=appShell(page,(screens[page]||overview)());
@@ -336,8 +356,8 @@ const actions={
  'chart-period':el=>{state.chartPeriod=el.dataset.value;rerender();},
  'tour':()=>{state.tour=0;tourModal();},'tour-next':()=>{state.tour=Math.min(3,state.tour+1);tourModal();},'tour-back':()=>{state.tour=Math.max(0,state.tour-1);tourModal();},
  'compare':compareModal,
- 'workspace':()=>modal('Cada marca, uma nova perspectiva.','<p style="margin-bottom:15px">Escolha a marca que você quer acompanhar.</p>'+WORKSPACE_NAMES.map(b=>'<button class="option-card" style="background:white;width:100%;text-align:left" data-action="switch-brand" data-value="'+b+'"><span class="workspace-avatar">'+(b==='Adfert'?'AD':b==='Intrivia'?'IN':'AV')+'</span><span><strong>'+b+'</strong><p>'+workspaces[b].brandData.domain+'</p></span>'+(state.brand===b?icon('check',17):'')+'</button>').join('')),
- 'switch-brand':el=>{state.brand=el.dataset.value;state.radarPillar='Todos';syncWorkspace();persist();closeModal();rerender();toast('Você está no workspace '+state.brand+'.');},
+ 'workspace':()=>modal('Cada marca, uma nova perspectiva.','<p style="margin-bottom:15px">Escolha a marca que você quer acompanhar.</p>'+visibleWorkspaceNames().map(b=>'<button class="option-card" style="background:white;width:100%;text-align:left" data-action="switch-brand" data-value="'+b+'"><span class="workspace-avatar">'+(b==='Adfert'?'AD':b==='Intrivia'?'IN':'AV')+'</span><span><strong>'+b+'</strong><p>'+workspaces[b].brandData.domain+'</p></span>'+(state.brand===b?icon('check',17):'')+'</button>').join('')),
+ 'switch-brand':el=>{const next=clampBrand(el.dataset.value);if(el.dataset.value!==next){toast('Este workspace não está disponível na sua conta.');return;}state.brand=next;state.radarPillar='Todos';syncWorkspace();persist();closeModal();rerender();toast('Você está no workspace '+state.brand+'.');},
  'help':()=>modal('Às vezes, uma mão muda tudo.','<p>O Keep organiza a presença digital em três movimentos.</p><h3>Encontre uma boa pergunta.</h3><p>Use o Radar e a área de Buscas & respostas para descobrir onde vale colocar energia.</p><h3>Transforme em uma resposta útil.</h3><p>Crie um rascunho, revise a informação e acrescente a voz da marca.</p><h3>Cuide do que já está no ar.</h3><p>Atualize o site no Editor e acompanhe as prioridades em Saúde do site.</p>',routeLink('Começar pelo radar','app/radar')),
  'radar-help':()=>modal('A pauta começa na pergunta.','<p>O radar previsto no produto cruza sugestões de busca, perguntas em ferramentas de IA e o catálogo do site. Nesta UI, você explora exemplos organizados em seis assuntos.</p><h3>Uma forma simples de começar</h3><ol><li>Escolha um assunto ou faça uma busca.</li><li>Abra uma pergunta e entenda a intenção.</li><li>Leve a pauta para o agente editorial.</li></ol>',btn('Entendi. Vamos explorar.','close-modal','','')),
  'radar-tab':el=>{state.radarTab=el.dataset.tab;rerender();},
