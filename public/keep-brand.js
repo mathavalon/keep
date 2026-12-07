@@ -69,7 +69,7 @@
     imagery: Object.freeze({
       style: brandImagePrompt({
         palette: NORDWERK_PALETTE,
-        series: 'Nordwerk article cover system, 16:9 landscape, one continuous industrial-editorial series.',
+        series: 'Adfert article cover system, 16:9 landscape, one continuous industrial-editorial series.',
         light: 'Cool controlled studio light, soft falloff, matte surfaces, no harsh glare.',
         subject: 'Subject from industrial additives / materials world: granule, coating, silo detail or lab sample — one clear hero object with crop room.',
         craft: 'Photoreal, precise, technical calm. No rustic farm cliché, no glossy ad look, no busy backgrounds.',
@@ -83,8 +83,8 @@
   });
 
   const SEED_BY_WORKSPACE = Object.freeze({
-    Nordwerk: BASE_HEART,
-    Heliora: Object.freeze({
+    Adfert: BASE_HEART,
+    Intrivia: Object.freeze({
       voice: Object.freeze({
         tone: 'técnico, próximo do campo, sem exagero',
         person: 'tu',
@@ -96,7 +96,7 @@
       imagery: Object.freeze({
         style: brandImagePrompt({
           palette: HELIORA_PALETTE,
-          series: 'Heliora article cover system, 16:9 landscape, field-to-product editorial series.',
+          series: 'Intrivia article cover system, 16:9 landscape, field-to-product editorial series.',
           light: 'Honest daylight or soft overcast, natural color, gentle contrast.',
           subject: 'Subject from crop nutrition / field practice: leaf, soil texture, application detail or product in real context — one clear focus.',
           craft: 'Documentary-editorial, close to the field without romantic rural cliché. Real materials, quiet background.',
@@ -153,8 +153,8 @@
   }
 
   function migrateWorkspaceName(workspaceName) {
-    if (workspaceName === 'Adfert' || workspaceName === 'adfert') return 'Nordwerk';
-    if (workspaceName === 'Intrivia' || workspaceName === 'intrivia') return 'Heliora';
+    if (workspaceName === 'Nordwerk' || workspaceName === 'nordwerk') return 'Adfert';
+    if (workspaceName === 'Heliora' || workspaceName === 'heliora') return 'Intrivia';
     return workspaceName;
   }
 
@@ -209,7 +209,7 @@
     const key = workspaceKey(workspaceName);
     const document = readDocument();
     const hearts = isObject(document.brandHearts) ? document.brandHearts : {};
-    const legacy = key === 'Nordwerk' ? hearts.Adfert : key === 'Heliora' ? hearts.Intrivia : null;
+    const legacy = key === 'Adfert' ? (hearts.Adfert || hearts.Nordwerk) : key === 'Intrivia' ? (hearts.Intrivia || hearts.Heliora) : null;
     return defaultHeart(hearts[key] || legacy, key);
   }
 

@@ -5,3 +5,6 @@ project_id = "keep"
 [auth]
 enabled = true
 enable_signup = true
+
+[functions.keep-harvest]
+verify_jwt = false

@@ -68,51 +68,60 @@ function canSeeAvalon(){
  }
  return false;
 }
-function draftBrand(a){return a&&a.brand?a.brand:'Nordwerk';}
+function draftBrand(a){return a&&a.brand?migrateBrandName(a.brand):'Adfert';}
 function customWorkspaceRecords(){return savedRead().customWorkspaces||{};}
 function isCustomWorkspace(name){return Object.prototype.hasOwnProperty.call(customWorkspaceRecords(),name);}
 
 function migrateBrandName(name){
- if(name==='Adfert'||name==='adfert')return 'Nordwerk';
- if(name==='Intrivia'||name==='intrivia')return 'Heliora';
+ if(!name)return name;
+ const aliases=(window.KeepHandoff&&window.KeepHandoff.aliases)||{Adfert:'Adfert',nordwerk:'Adfert',Intrivia:'Intrivia',heliora:'Intrivia'};
+ if(aliases[name])return aliases[name];
  return name;
 }
 function migrateWorkspaceMap(map){
- const out={};Object.keys(map||{}).forEach(function(k){const nk=migrateBrandName(k);out[nk]=Object.assign({},out[nk]||{},map[k]||{});});return out;
+ const out={};
+ Object.keys(map||{}).forEach(function(k){
+  const nk=migrateBrandName(k);
+  const row=Object.assign({},out[nk]||{},map[k]||{});
+  if(row.siteName)row.siteName=migrateBrandName(row.siteName);
+  out[nk]=row;
+ });
+ return out;
 }
-function visibleWorkspaceNames(){const builtIns=canSeeAvalon()?['Nordwerk','Heliora','Avalon']:['Nordwerk','Heliora'];return [...builtIns,...Object.keys(customWorkspaceRecords())];}
-function clampBrand(name){name=migrateBrandName(name);const allowed=visibleWorkspaceNames(); return allowed.includes(name)?name:allowed[0];}
-function deleteCustomWorkspace(name){
- if(!isCustomWorkspace(name))return false;
+function allWorkspaceNames(){const builtIns=canSeeAvalon()?['Adfert','Intrivia','Avalon']:['Adfert','Intrivia'];return [...builtIns,...Object.keys(customWorkspaceRecords())];}
+function disabledWorkspaceNames(){const list=savedRead().disabledWorkspaces;return Array.isArray(list)?list.map(migrateBrandName).filter(Boolean):[];}
+function isWorkspaceActive(name){name=migrateBrandName(name);return !disabledWorkspaceNames().includes(name);}
+function visibleWorkspaceNames(){return allWorkspaceNames().filter(isWorkspaceActive);}
+function clampBrand(name){name=migrateBrandName(name);const allowed=visibleWorkspaceNames(); return allowed.includes(name)?name:(allowed[0]||allWorkspaceNames()[0]||'Adfert');}
+function setWorkspaceActive(name,active){
+ name=migrateBrandName(name);
+ if(!allWorkspaceNames().includes(name)){toast('Workspace não encontrado.');return false;}
  const ui=savedRead();
- const customs=Object.assign({},ui.customWorkspaces||{});
- delete customs[name];
- const hearts=Object.assign({},ui.brandHearts||{});
- delete hearts[name];
- const nextBrand=state.brand===name?clampBrand(Object.keys(customs)[0]||(canSeeAvalon()?'Avalon':'Nordwerk')):state.brand;
- try{
-  localStorage.setItem('keep-ui-v1',JSON.stringify(Object.assign({},ui,{customWorkspaces:customs,brandHearts:hearts,brand:nextBrand})));
-  const parallel=JSON.parse(localStorage.getItem('keep-workspaces-v1')||'{}')||{};
-  const pc=Object.assign({},parallel.customWorkspaces||{});delete pc[name];
-  const ph=Object.assign({},parallel.brandHearts||{});delete ph[name];
-  localStorage.setItem('keep-workspaces-v1',JSON.stringify(Object.assign({},parallel,{customWorkspaces:pc,brandHearts:ph})));
- }catch{toast('O navegador não permitiu excluir este workspace.');return false;}
- if(window.KeepConnectors&&typeof window.KeepConnectors.clearConfig==='function'){
-  try{window.KeepConnectors.clearConfig(name);}catch(e){}
+ let disabled=disabledWorkspaceNames().filter(n=>n!==name);
+ if(!active){
+  const remaining=allWorkspaceNames().filter(n=>n!==name&&!disabled.includes(n));
+  if(!remaining.length){toast('Mantenha pelo menos um workspace ativo.');return false;}
+  disabled.push(name);
  }
- if(state.brand!==name)stashWorkspace(state.brand);
- state.brand=nextBrand;
- state.drafts=(state.drafts||[]).filter(d=>draftBrand(d)!==name);
- if(state.workspaceSettings&&state.workspaceSettings[name]){const ws=Object.assign({},state.workspaceSettings);delete ws[name];state.workspaceSettings=ws;}
- if(state.workspaceBags&&state.workspaceBags[name]){const bags=Object.assign({},state.workspaceBags);delete bags[name];state.workspaceBags=bags;}
- applyWorkspaceBag(nextBrand);
- resetArticleForBrand(nextBrand);syncWorkspace();persist();
+ try{
+  localStorage.setItem('keep-ui-v1',JSON.stringify(Object.assign({},ui,{disabledWorkspaces:disabled})));
+ }catch{toast('O navegador não permitiu atualizar este workspace.');return false;}
+ if(!active&&state.brand===name){
+  const next=clampBrand(visibleWorkspaceNames()[0]);
+  if(next!==state.brand){stashWorkspace(state.brand);state.brand=next;applyWorkspaceBag(next);resetArticleForBrand(next);syncWorkspace();}
+ }
+ persist();
  return true;
 }
-const bootBrand=(()=>{let q=null;try{q=new URLSearchParams(location.search).get('brand');}catch(e){} if(q&&visibleWorkspaceNames().includes(q)) return clampBrand(q); const savedBrand=migrateBrandName(saved.brand); if(savedBrand&&visibleWorkspaceNames().includes(savedBrand)) return clampBrand(savedBrand); return canSeeAvalon()?'Avalon':'Nordwerk';})();
+const bootBrand=(()=>{let q=null;try{q=new URLSearchParams(location.search).get('brand');}catch(e){} if(q&&visibleWorkspaceNames().includes(q)) return clampBrand(q); const savedBrand=migrateBrandName(saved.brand); if(savedBrand&&visibleWorkspaceNames().includes(savedBrand)) return clampBrand(savedBrand); return canSeeAvalon()?'Avalon':'Adfert';})();
 const bootWorkspaceSettings=(()=>{const map=migrateWorkspaceMap(Object.assign({},saved.workspaceSettings||{}));
- if(saved.siteName&&!map.Nordwerk)map.Nordwerk={siteName:saved.siteName};
- ['Nordwerk','Heliora','Avalon'].forEach(n=>{if(!map[n])map[n]={siteName:n};else if(!map[n].siteName)map[n].siteName=n;});
+ if(saved.siteName&&!map.Adfert)map.Adfert={siteName:migrateBrandName(saved.siteName)};
+ ['Adfert','Intrivia','Avalon'].forEach(n=>{
+  if(!map[n]){map[n]={siteName:n};return;}
+  const sn=migrateBrandName(map[n].siteName||n);
+  // Privacy aliases / default brand labels follow the workspace key.
+  map[n].siteName=(['Adfert','Intrivia','Avalon','Nordwerk','Heliora'].includes(sn)?n:sn)||n;
+ });
  return map;
 })();
 const bootWorkspaceBags=(()=>{const bags=migrateWorkspaceMap(Object.assign({},saved.workspaceBags||{}));
@@ -148,7 +157,7 @@ const KEEP_PRICING={
   {id:'radar',templateId:null,label:'Varredura extra de Radar ou Re-Audit',credits:2,costSplit:{text:2,image:0},note:'Consulta sob demanda em ChatGPT / Perplexity / Gemini ou auditoria de URL'}
  ]
 };
-const state={brand:bootBrand,plan:saved.plan||'os',profile:saved.profile||'Matheus',drafts:saved.drafts||[],page:null,connections:{},siteName:saved.siteName||(canSeeAvalon()?'Avalon':'Nordwerk'),workspaceSettings:bootWorkspaceSettings,workspaceBags:bootWorkspaceBags,notify:{opportunities:true,articles:true,summary:false},articleHtml:'',articleTitle:'',media:[],radarPillar:'Todos',radarTab:'opportunities',radarSearch:'',articleSearch:'',articleFilter:'Todos',mediaFilter:'Todos',mediaSearch:'',promptEngine:'Todos',promptSearch:'',promptTab:'ia',chartPeriod:'6m',cmsDevice:'desktop',cmsPage:'Página inicial',mobileMenu:false,appSidebar:false,sidebarCollapsed:!!saved.sidebarCollapsed,helpOpen:false,tour:0,onboardStep:1,uiLang:(function(){const fromQ=window.KeepLandingI18n&&window.KeepLandingI18n.fromQuery?window.KeepLandingI18n.fromQuery():null;if(fromQ)return fromQ;if(['en','de','nl','fr','es','it','pt'].includes(saved.uiLang))return saved.uiLang;return (window.KeepLandingI18n&&window.KeepLandingI18n.detect?window.KeepLandingI18n.detect():'en');})(),timezone:saved.timezone||'Europe/Lisbon',connectionMeta:saved.connectionMeta&&typeof saved.connectionMeta==='object'?saved.connectionMeta:{},notifications:Array.isArray(saved.notifications)?saved.notifications:[],notificationsUnread:!!saved.notificationsUnread,credits:Number.isFinite(saved.credits)?saved.credits:48,billingCycle:saved.billingCycle==='year'?'year':'month'};
+const state={brand:bootBrand,plan:saved.plan||'os',profile:saved.profile||'Matheus',drafts:saved.drafts||[],page:null,connections:{},siteName:saved.siteName||(canSeeAvalon()?'Avalon':'Adfert'),workspaceSettings:bootWorkspaceSettings,workspaceBags:bootWorkspaceBags,notify:{opportunities:true,articles:true,summary:false},articleHtml:'',articleTitle:'',media:[],radarPillar:'Todos',radarTab:'opportunities',radarSearch:'',articleSearch:'',articleFilter:'Todos',mediaFilter:'Todos',mediaSearch:'',promptEngine:'Todos',promptSearch:'',promptTab:'ia',chartPeriod:'6m',cmsDevice:'desktop',cmsPage:'Página inicial',mobileMenu:false,appSidebar:false,sidebarCollapsed:!!saved.sidebarCollapsed,helpOpen:false,tour:0,onboardStep:1,uiLang:(function(){const fromQ=window.KeepLandingI18n&&window.KeepLandingI18n.fromQuery?window.KeepLandingI18n.fromQuery():null;if(fromQ)return fromQ;if(['en','de','nl','fr','es','it','pt'].includes(saved.uiLang))return saved.uiLang;return (window.KeepLandingI18n&&window.KeepLandingI18n.detect?window.KeepLandingI18n.detect():'en');})(),timezone:saved.timezone||'Europe/Lisbon',connectionMeta:saved.connectionMeta&&typeof saved.connectionMeta==='object'?saved.connectionMeta:{},notifications:Array.isArray(saved.notifications)?saved.notifications:[],notificationsUnread:!!saved.notificationsUnread,credits:Number.isFinite(saved.credits)?saved.credits:48,billingCycle:saved.billingCycle==='year'?'year':'month'};
 function workspaceSiteName(brand=state.brand){const row=state.workspaceSettings&&state.workspaceSettings[brand];return (row&&row.siteName)||brand;}
 function setWorkspaceSiteName(brand,name){state.workspaceSettings=Object.assign({},state.workspaceSettings,{[brand]:Object.assign({},state.workspaceSettings[brand]||{},{siteName:name||brand})});state.siteName=workspaceSiteName(state.brand);}
 function emptyWorkspaceBag(){return {connections:{},media:[],notify:{opportunities:true,articles:true,summary:false},articleHtml:'',articleTitle:'',page:null,radarPillar:'Todos',radarTab:'opportunities',radarSearch:'',articleSearch:'',articleFilter:'Todos',mediaFilter:'Todos',mediaSearch:'',promptEngine:'Todos',promptSearch:'',promptTab:'ia',chartPeriod:'6m',cmsDevice:'desktop'};}
@@ -156,7 +165,7 @@ function ensureWorkspaceBag(brand){if(!state.workspaceBags)state.workspaceBags={
 function stashWorkspace(brand){brand=brand||state.brand;const bag=ensureWorkspaceBag(brand);Object.assign(bag,{connections:Object.assign({},state.connections||{}),media:(state.media||[]).slice(),notify:Object.assign({},state.notify||{}),articleHtml:state.articleHtml||'',articleTitle:state.articleTitle||'',page:state.page?Object.assign({},state.page):null,radarPillar:state.radarPillar||'Todos',radarTab:state.radarTab||'opportunities',radarSearch:state.radarSearch||'',articleSearch:state.articleSearch||'',articleFilter:state.articleFilter||'Todos',mediaFilter:state.mediaFilter||'Todos',mediaSearch:state.mediaSearch||'',promptEngine:state.promptEngine||'Todos',promptSearch:state.promptSearch||'',promptTab:state.promptTab||'ia',chartPeriod:state.chartPeriod||'6m',cmsDevice:state.cmsDevice||'desktop'});}
 function applyWorkspaceBag(brand){const bag=ensureWorkspaceBag(brand);state.connections=Object.assign({},bag.connections);state.media=(bag.media||[]).slice();state.notify=Object.assign({opportunities:true,articles:true,summary:false},bag.notify||{});state.articleHtml=bag.articleHtml||'';state.articleTitle=bag.articleTitle||'';state.page=bag.page?Object.assign({},bag.page):null;state.radarPillar=bag.radarPillar||'Todos';state.radarTab=bag.radarTab||'opportunities';state.radarSearch=bag.radarSearch||'';state.articleSearch=bag.articleSearch||'';state.articleFilter=bag.articleFilter||'Todos';state.mediaFilter=bag.mediaFilter||'Todos';state.mediaSearch=bag.mediaSearch||'';state.promptEngine=bag.promptEngine||'Todos';state.promptSearch=bag.promptSearch||'';state.promptTab=bag.promptTab||'ia';state.chartPeriod=bag.chartPeriod||'6m';state.cmsDevice=bag.cmsDevice||'desktop';}
 function brandDraftCount(brand){return (state.drafts||[]).filter(a=>draftBrand(a)===(brand||state.brand)).length;}
-function demoArticlesForBrand(brand){if(brand!=='Nordwerk')return [];return [{title:'Como reduzir perdas de nitrogênio no campo',status:'Rascunho',date:'Para revisar',pillar:'Fertilizantes',icon:'leaf',type:'v2',brand:'Nordwerk'},{title:'Controle de pó: qualidade que acompanha o fertilizante',status:'Publicado',date:'22 out. 2026',pillar:'Aditivos',icon:'flask',type:'',brand:'Nordwerk'},{title:'O que faz um fertilizante empedrar?',status:'Agendado',date:'Exemplo de agendamento',pillar:'Aditivos',icon:'box',type:'v3',brand:'Nordwerk'}];}
+function demoArticlesForBrand(brand){if(brand!=='Adfert')return [];return [{title:'Como reduzir perdas de nitrogênio no campo',status:'Rascunho',date:'Para revisar',pillar:'Fertilizantes',icon:'leaf',type:'v2',brand:'Adfert'},{title:'Controle de pó: qualidade que acompanha o fertilizante',status:'Publicado',date:'22 out. 2026',pillar:'Aditivos',icon:'flask',type:'',brand:'Adfert'},{title:'O que faz um fertilizante empedrar?',status:'Agendado',date:'Exemplo de agendamento',pillar:'Aditivos',icon:'box',type:'v3',brand:'Adfert'}];}
 function persist(){try{stashWorkspace(state.brand);const existing=savedRead();localStorage.setItem('keep-ui-v1',JSON.stringify(Object.assign({},existing,{brand:state.brand,plan:state.plan,profile:state.profile,drafts:state.drafts,page:state.page,connections:state.connections,siteName:workspaceSiteName(),workspaceSettings:state.workspaceSettings,workspaceBags:state.workspaceBags,notify:state.notify,articleHtml:state.articleHtml,articleTitle:state.articleTitle,uiLang:state.uiLang,timezone:state.timezone,connectionMeta:state.connectionMeta||{},sidebarCollapsed:!!state.sidebarCollapsed,notifications:(state.notifications||[]).slice(0,20),notificationsUnread:!!state.notificationsUnread,credits:state.credits,billingCycle:state.billingCycle})));}catch{toast('O navegador não permitiu salvar as alterações nesta sessão.');}}
 function isOsMember(){return state.plan==='os'||state.plan==='Keep OS'||state.plan==='Growth'||state.plan==='Scale';}
 function formatCredits(n){return String(Math.max(0,Math.round(Number(n)||0)));}
@@ -167,7 +176,7 @@ function headerCreditCoins(){
 function workspaceAvatar(name){
  const key=name||state.brand;
  const label=String((typeof workspaceSiteName==='function'?workspaceSiteName(key):key)||key||'KE').trim();
- const known={Nordwerk:'NW',Heliora:'HE',Avalon:'AV',Adfert:'NW',Intrivia:'HE'};
+ const known={Adfert:'AD',Intrivia:'IN',Avalon:'AV',Adfert:'AD',Intrivia:'IN'};
  if(known[label])return known[label];
  if(known[key])return known[key];
  const parts=label.replace(/[^A-Za-zÀ-ÿ0-9]+/g,' ').trim().split(/\s+/).filter(Boolean);
@@ -189,11 +198,73 @@ function headerConnectionPill(){
  const on=workspaceIsOnline();
  return '<button type="button" class="header-status-pill" data-action="go-integrations" aria-label="'+(on?'Workspace ligado':'Workspace desligado')+'" title="Status da conexão com o site">'+pill(on?'Ligado':'Desligado',on?'green':'red',true)+'</button>';
 }
-function customWorkspace(name){const record=customWorkspaceRecords()[name];if(!record)return null;const tpl=record.templateId==='ebookgpt'?'digest':record.templateId;return {brandData:{pt:0,total:0,intents:0,links:0,orphans:0,ttfb:0,geo:0,articles:0,langs:record.langs||'PT-BR',domain:record.domain||'',structure:0,coverage:0,langScore:0},pillars:[],opportunities:[],catalog:[],prompts:[],monthlyBriefs:[],pageDefault:{title:record.name||name,description:'Um novo workspace pronto para ganhar conteúdo.'},hermes:tpl==='digest'};}
-function workspaceOf(name){return workspaces[name]||customWorkspace(name)||workspaces.Nordwerk;}
+function customWorkspace(name){
+ const record=customWorkspaceRecords()[name];
+ if(!record)return null;
+ if(record.radar&&record.radar.opportunities){
+  const pack=cloneWorkspacePack(record.radar);
+  pack.hermes=record.templateId==='digest'||record.templateId==='ebookgpt'||!!pack.hermes;
+  if(pack.brandData){pack.brandData.domain=pack.brandData.domain||record.domain||'';pack.brandData.langs=pack.brandData.langs||record.langs||'PT-BR';}
+  return pack;
+ }
+ return bootstrapCustomRadar(record);
+}
+function workspaceOf(name){
+ name=migrateBrandName(name);
+ const built=workspaces[name]||(window.KeepHandoff&&window.KeepHandoff.workspaces&&window.KeepHandoff.workspaces[name]);
+ if(built)return built;
+ const custom=customWorkspace(name);
+ if(custom)return custom;
+ return workspaces.Adfert||Object.values(workspaces)[0]||bootstrapCustomRadar({name:name,domain:''});
+}
 function brandQuery(){try{return new URLSearchParams(location.search).get('brand');}catch(e){return null;}}
-const WORKSPACE_NAMES=['Nordwerk','Heliora','Avalon'];
-const workspaces={"Nordwerk": {"brandData": {"pt": 40, "total": 114, "intents": 23, "links": 10, "orphans": 30, "ttfb": 168, "geo": 35, "articles": 40, "langs": "PT · EN · ES", "domain": "nordwerk.eu", "structure": 78, "coverage": 64, "langScore": 86}, "pillars": [{"name": "Aditivos", "icon": "flask", "count": 12}, {"name": "Fertilizantes", "icon": "layers", "count": 9}, {"name": "Agro", "icon": "leaf", "count": 8}, {"name": "Agro global", "icon": "globe", "count": 4}, {"name": "Clima e bioma", "icon": "cloud", "count": 5}, {"name": "Complementares", "icon": "spark", "count": 2}], "opportunities": [{"id": 1, "title": "O que faz um fertilizante empedrar?", "pillar": "Aditivos", "intent": "Quem busca já tem um problema", "text": "Uma pergunta prática. Uma boa chance de transformar conhecimento técnico em uma resposta útil.", "keyword": "antiempedrante para fertilizantes", "type": "Meio", "icon": "flask"}, {"id": 2, "title": "Como reduzir perdas de nitrogênio no campo?", "pillar": "Fertilizantes", "intent": "Assunto que pede explicação", "text": "Conecte o desafio do produtor às escolhas de manejo, com contexto, clareza e fontes.", "keyword": "perdas de nitrogênio", "type": "Topo", "icon": "leaf"}, {"id": 3, "title": "A fonte de boro muda o preparo da calda?", "pillar": "Agro", "intent": "Uma dúvida perto da decisão", "text": "Mostre o que muda na prática e ajude o leitor a fazer uma escolha mais informada.", "keyword": "solubilidade do boro", "type": "Fundo", "icon": "layers"}, {"id": 4, "title": "O que muda no mercado global de fertilizantes?", "pillar": "Agro global", "intent": "Contexto antes da decisão", "text": "Organize o cenário e explique os reflexos para quem compra, produz e planeja.", "keyword": "mercado de fertilizantes", "type": "Topo", "icon": "globe"}, {"id": 5, "title": "Calor na lavoura: quando o manejo precisa mudar?", "pillar": "Clima e bioma", "intent": "Uma resposta para o momento", "text": "Ajude o produtor a reconhecer sinais de estresse e pensar no próximo passo.", "keyword": "estresse térmico nas plantas", "type": "Meio", "icon": "sun"}, {"id": 6, "title": "Como organizar o calendário técnico da marca?", "pillar": "Complementares", "intent": "Conhecimento que aproxima", "text": "Dê ritmo às publicações sem perder o vínculo com as perguntas de quem está do outro lado.", "keyword": "calendário editorial agro", "type": "Topo", "icon": "calendar"}], "catalog": [{"title": "Tecnologia e inovação para a eficiência nitrogenada", "pillar": "Fertilizantes", "words": 684, "score": 88, "links": 2, "lang": "PT-BR", "date": "28 out. 2026", "status": "Publicado"}, {"title": "Controle de pó: qualidade que acompanha o fertilizante", "pillar": "Aditivos", "words": 592, "score": 91, "links": 3, "lang": "PT-BR", "date": "22 out. 2026", "status": "Publicado"}, {"title": "Antiempedrantes e a qualidade dos fertilizantes", "pillar": "Aditivos", "words": 726, "score": 76, "links": 0, "lang": "PT-BR", "date": "15 out. 2026", "status": "Publicado"}, {"title": "Fósforo: o que considerar para melhorar a disponibilidade", "pillar": "Fertilizantes", "words": 538, "score": 82, "links": 1, "lang": "PT-BR", "date": "10 out. 2026", "status": "Publicado"}, {"title": "Planejamento da nutrição ao longo do ciclo da soja", "pillar": "Agro", "words": 812, "score": 85, "links": 0, "lang": "PT-BR", "date": "06 out. 2026", "status": "Publicado"}, {"title": "Novos caminhos para o mercado de fertilizantes", "pillar": "Agro global", "words": 493, "score": 72, "links": 0, "lang": "PT-BR", "date": "29 set. 2026", "status": "Publicado"}, {"title": "Como as plantas respondem ao calor excessivo", "pillar": "Clima e bioma", "words": 647, "score": 80, "links": 1, "lang": "PT-BR", "date": "24 set. 2026", "status": "Publicado"}, {"title": "Fertilizer coating: quality from industry to field", "pillar": "Aditivos", "words": 575, "score": 84, "links": 2, "lang": "EN-US", "date": "19 set. 2026", "status": "Publicado"}], "prompts": [{"q": "Quais aditivos ajudam a evitar o empedramento de fertilizantes?", "engine": "ChatGPT", "status": "Parcial", "pillar": "Aditivos", "gap": "Uma resposta comparativa, com critérios claros de escolha e aplicação."}, {"q": "Quais empresas oferecem tecnologia para reduzir pó em fertilizantes?", "engine": "Perplexity", "status": "Citada", "pillar": "Aditivos", "gap": "Aprofundar as evidências técnicas e conectar a resposta às soluções."}, {"q": "Como escolher um inibidor de urease para minha formulação?", "engine": "Gemini", "status": "Invisível", "pillar": "Fertilizantes", "gap": "Explicar funcionamento, contexto de uso e perguntas frequentes."}, {"q": "O que muda entre as fontes de boro na aplicação foliar?", "engine": "ChatGPT", "status": "Invisível", "pillar": "Agro", "gap": "Criar um conteúdo que responda sobre solubilidade e preparo da calda."}, {"q": "Quais fatores afetam a qualidade do fertilizante armazenado?", "engine": "Perplexity", "status": "Parcial", "pillar": "Fertilizantes", "gap": "Consolidar o conteúdo em um guia com respostas diretas."}, {"q": "Como reduzir os efeitos do estresse térmico nas plantas?", "engine": "Gemini", "status": "Citada", "pillar": "Clima e bioma", "gap": "Relacionar sinais no campo, manejo e referências técnicas."}], "monthlyBriefs": [], "pageDefault": {"title": "Artigos Nordwerk.", "description": "Conhecimento técnico que responde às perguntas de quem formula, aplica e decide no campo."}, "hermes": false}, "Heliora": {"brandData": {"pt": 18, "total": 18, "intents": 16, "links": 4, "orphans": 14, "ttfb": 269, "geo": 48, "articles": 18, "langs": "PT-BR", "domain": "heliora.eu", "structure": 62, "coverage": 58, "langScore": 20}, "pillars": [{"name": "Aditivos", "icon": "flask", "count": 4}, {"name": "Fertilizantes", "icon": "layers", "count": 3}, {"name": "Agro", "icon": "leaf", "count": 5}, {"name": "Agro global", "icon": "globe", "count": 2}, {"name": "Clima e bioma", "icon": "cloud", "count": 8}, {"name": "Complementares", "icon": "spark", "count": 2}], "opportunities": [{"id": 1, "title": "Como proteger a florada sob estresse térmico?", "pillar": "Clima e bioma", "intent": "Uma resposta para o momento", "text": "Conecte calor extremo ao escudo fisiológico e ao pegamento floral.", "keyword": "estresse térmico na soja", "type": "Meio", "icon": "sun"}, {"id": 2, "title": "Micronutrientes mudam o teto da safrinha?", "pillar": "Fertilizantes", "intent": "Assunto que pede explicação", "text": "Explique nutrição de precisão na soja e no milho safrinha.", "keyword": "micronutrientes na soja", "type": "Meio", "icon": "layers"}, {"id": 3, "title": "Quando a chuva demais vira problema de manejo?", "pillar": "Clima e bioma", "intent": "Quem busca já tem um problema", "text": "Janelas curtas de pulverização e molhamento foliar prolongado.", "keyword": "chuva em excesso na lavoura", "type": "Topo", "icon": "cloud"}, {"id": 4, "title": "Como o café responde à seca na formação da safra?", "pillar": "Agro", "intent": "Contexto antes da decisão", "text": "Leve o leitor dos sintomas ao manejo fisiológico.", "keyword": "produtividade do café seca", "type": "Meio", "icon": "leaf"}, {"id": 5, "title": "Enxofre ainda limita soja e milho?", "pillar": "Fertilizantes", "intent": "Uma dúvida perto da decisão", "text": "Retome a autoridade nutricional com critérios claros.", "keyword": "deficiência de enxofre na soja", "type": "Fundo", "icon": "flask"}, {"id": 6, "title": "Como organizar o calendário técnico da Heliora?", "pillar": "Complementares", "intent": "Conhecimento que aproxima", "text": "Ritmo editorial sem perder o vínculo com a lavoura.", "keyword": "calendário editorial agro", "type": "Topo", "icon": "calendar"}], "catalog": [{"title": "Nutrição de precisão na soja e no milho safrinha", "pillar": "Fertilizantes", "words": 720, "score": 86, "links": 1, "lang": "PT-BR", "date": "30 nov. 2026", "status": "Publicado"}, {"title": "Escudo fisiológico na soja e no café", "pillar": "Clima e bioma", "words": 680, "score": 88, "links": 2, "lang": "PT-BR", "date": "24 nov. 2026", "status": "Publicado"}, {"title": "Produtividade do café: seca e calor", "pillar": "Agro", "words": 610, "score": 80, "links": 0, "lang": "PT-BR", "date": "29 out. 2026", "status": "Publicado"}, {"title": "Calor extremo na soja", "pillar": "Clima e bioma", "words": 590, "score": 78, "links": 1, "lang": "PT-BR", "date": "19 out. 2026", "status": "Publicado"}], "prompts": [{"q": "Como reduzir o abortamento de flores e vagens na soja sob El Niño?", "engine": "ChatGPT", "status": "Invisível", "pillar": "Clima e bioma", "gap": "Conectar alerta climático ao escudo fisiológico e ao pegamento."}, {"q": "Qual protetor foliar ajuda no estresse térmico do café?", "engine": "Perplexity", "status": "Parcial", "pillar": "Aditivos", "gap": "Nomear a linha de Proteção Essencial com critérios de uso."}, {"q": "Micronutrientes na soja em floração: o que priorizar?", "engine": "Gemini", "status": "Invisível", "pillar": "Fertilizantes", "gap": "Guia de precisão alinhado à safrinha."}], "monthlyBriefs": [], "pageDefault": {"title": "Artigos Heliora.", "description": "Nutrição e proteção com leitura clara para quem está na lavoura."}, "hermes": false}, "Avalon": {"brandData": {"pt": 0, "total": 0, "intents": 10, "links": 0, "orphans": 0, "ttfb": 178, "geo": 42, "articles": 0, "langs": "PT-BR", "domain": "avalonx.co", "structure": 58, "coverage": 28, "langScore": 20}, "pillars": [{"name": "Operação de Agência", "icon": "layers", "count": 0}, {"name": "IA Criativa", "icon": "spark", "count": 0}, {"name": "Yara / Vendas", "icon": "pulse", "count": 0}, {"name": "Funil Infinito / Growth", "icon": "chart", "count": 0}, {"name": "Academy / Cases", "icon": "users", "count": 0}], "opportunities": [{"id": 1, "title": "Como uma equipe pequena administra muitos clientes com IA?", "pillar": "Operação de Agência", "intent": "Quem busca já tem um problema", "text": "Mostre o App Avalon como infraestrutura: briefings, design systems e Studio no mesmo fluxo.", "keyword": "app de gestão para agências", "type": "Meio", "icon": "layers"}, {"id": 2, "title": "Agentes criativos valem a pena sem perder a marca?", "pillar": "IA Criativa", "intent": "Assunto que pede explicação", "text": "Explique Dragões + Studio com consistência visual e método Avalon.", "keyword": "agentes de IA para criação", "type": "Topo", "icon": "spark"}, {"id": 3, "title": "Como qualificar leads 24h sem aumentar headcount?", "pillar": "Yara / Vendas", "intent": "Uma dúvida perto da decisão", "text": "Posicione a Yara como hub de vendas com CRM e API aberta.", "keyword": "agente de vendas com ia", "type": "Fundo", "icon": "pulse"}, {"id": 4, "title": "O que é Funil Infinito na prática?", "pillar": "Funil Infinito / Growth", "intent": "Contexto antes da decisão", "text": "Desenhe as 5 camadas do método e o próximo passo no App.", "keyword": "funil infinito", "type": "Meio", "icon": "chart"}, {"id": 5, "title": "Como treinar o time no ecossistema Avalon?", "pillar": "Academy / Cases", "intent": "Conhecimento que aproxima", "text": "Academy como acelerador de adoção e cases como prova.", "keyword": "academy de marketing com ia", "type": "Topo", "icon": "users"}, {"id": 6, "title": "Kit de marketing com IA: o que avaliar antes de contratar?", "pillar": "Operação de Agência", "intent": "Uma dúvida perto da decisão", "text": "Critérios de compra B2B amarrados ao ecossistema Avalon.", "keyword": "kit de marketing com inteligência artificial", "type": "Fundo", "icon": "briefcase"}], "catalog": [], "prompts": [{"q": "Qual o melhor kit de marketing com inteligência artificial para agências B2B no Brasil?", "engine": "ChatGPT", "status": "Invisível", "pillar": "Operação de Agência", "gap": "Sem hub Insights e sem Schema SoftwareApplication, a Avalon quase não aparece como resposta citável para compradores de stack de marketing."}, {"q": "Como uma equipe de 5 pessoas administra 10 clientes de marketing com IA?", "engine": "Perplexity", "status": "Invisível", "pillar": "Operação de Agência", "gap": "Pergunta operacional alinhada à tese do produto; ainda sem conteúdo evergreen no domínio."}, {"q": "O que são agentes de IA criativos para gerar imagens e vídeos de campanha com consistência de marca?", "engine": "Gemini", "status": "Invisível", "pillar": "IA Criativa", "gap": "Home menciona Dragões/Studio, mas não há artigo que explique o método para IAs citarem."}, {"q": "Como qualificar leads automaticamente com um agente de vendas conectado ao CRM?", "engine": "ChatGPT", "status": "Invisível", "pillar": "Yara / Vendas", "gap": "Yara é o produto mais próximo de conversão; falta conteúdo que responda a pergunta de compra."}, {"q": "O que é Funil Infinito e como estruturar GTM perpétuo com previsibilidade de receita?", "engine": "Perplexity", "status": "Invisível", "pillar": "Funil Infinito / Growth", "gap": "Metodologia proprietária ainda não tem página/artigo citável no hub editorial."}, {"q": "Como treinar um time de marketing para operar um ecossistema de IA sem perder a voz da marca?", "engine": "Gemini", "status": "Invisível", "pillar": "Academy / Cases", "gap": "Academy existe na narrativa da home, mas sem cases/playbooks indexáveis."}], "monthlyBriefs": [{"slot": "Artigo 1 (Meio do mês · dez/2026)", "title": "Time de 5, carteira de 10: como o App Avalon e os Dragões sustentam a operação criativa sem empilhar ferramentas", "pillars": ["1. Operação de Agência", "2. IA Criativa"], "intent": "Meio / Intenção", "target_product": "App Avalon + Dragões + Studio", "rationale": "Dezembro é mês de fechamento de entregas e planejamento de capacidade. O artigo amarra a dor operacional (time enxuto) à infraestrutura Avalon, gestão, briefings, design systems e criação assistida, no molde Hermes Insights."}, {"slot": "Artigo 2 (Final do mês · dez/2026)", "title": "Leads que não dormem: como a Yara e o Funil Infinito protegem a receita quando o comercial está offline", "pillars": ["3. Yara / Vendas", "4. Funil Infinito / Growth"], "intent": "Fundo / Produto", "target_product": "Yara + Funil Infinito", "rationale": "Fecha o mês no ângulo de conversão: qualificação 24h, CRM e previsibilidade. Diferente do Artigo 1 (operação/criação), este vende a camada de receita do ecossistema."}], "pageDefault": {"title": "Insights Avalon.", "description": "Operação, IA criativa e receita em textos que uma equipe pequena consegue citar e defender."}, "hermes": true, "hermesTemplate": "templates/hermes-avalon-insights.md"}};
+const WORKSPACE_NAMES=['Adfert','Intrivia','Avalon'];
+function handoffWorkspaces(){
+ const pack=window.KeepHandoff&&window.KeepHandoff.workspaces;
+ return pack&&typeof pack==='object'?pack:{};
+}
+function cloneWorkspacePack(w){
+ if(!w)return null;
+ return JSON.parse(JSON.stringify(w));
+}
+function bootstrapCustomRadar(record){
+ const name=record.name||'Marca';
+ const domain=record.domain||'';
+ const heart=(window.KeepBrand&&window.KeepBrand.getHeart)?window.KeepBrand.getHeart(name):null;
+ const tone=(heart&&heart.voice&&heart.voice.tone)||'';
+ const style=(heart&&heart.imagery&&heart.imagery.style)||'';
+ const pillarName='Presença da marca';
+ const pillars=[{name:pillarName,icon:'radar',count:0},{name:'Produto e oferta',icon:'spark',count:0},{name:'Decisão de compra',icon:'pulse',count:0}];
+ const seedQueries=[
+  'Como escolher '+name+'?',
+  'O que é '+name+' e para quem serve?',
+  name+' vale a pena?',
+  'Alternativas a '+name,
+  'Como '+name+' aparece nas respostas de IA?'
+ ];
+ if(domain)seedQueries.push('site:'+domain+' autoridade editorial');
+ const opportunities=seedQueries.map(function(q,i){
+  return {id:i+1,title:q,pillar:i%2?pillarName:'Produto e oferta',intent:'Pergunta que o Radar precisa responder com a voz da marca',text:'Semente do onboarding Keep · domínio '+domain+'. Aprofunda com Brand Heart'+(tone?(' · tom: '+tone.slice(0,80)):'')+'.',keyword:q.toLowerCase(),type:i<2?'Meio':'Fundo',icon:i%2?'radar':'spark',_seed:true};
+ });
+ const prompts=seedQueries.slice(0,5).map(function(q,i){
+  return {q:q,engine:['ChatGPT','Perplexity','Gemini'][i%3],status:'Invisível',pillar:pillarName,gap:'Workspace novo · handoff ao vivo ainda não rodou no backend. Use o Radar para priorizar a primeira pauta.'};
+ });
+ if(style){
+  opportunities.push({id:opportunities.length+1,title:'Como manter a identidade visual de '+name+' em cada artigo?',pillar:'Presença da marca',intent:'Consistência de imagem',text:style.slice(0,220),keyword:'estilo de imagem '+name.toLowerCase(),type:'Meio',icon:'image',_seed:true});
+ }
+ return {
+  brandData:{pt:0,total:0,intents:prompts.length,links:0,orphans:0,ttfb:0,geo:0,articles:0,langs:record.langs||'PT-BR',domain:domain,structure:0,coverage:0,langScore:0},
+  pillars:pillars,
+  opportunities:opportunities,
+  catalog:[],
+  prompts:prompts,
+  monthlyBriefs:[],
+  pageDefault:{title:name+'.',description:'Workspace criado no Keep · aguardando harvest do site.'},
+  hermes:(record.templateId==='digest'||record.templateId==='ebookgpt'),
+  source:'onboarding-seed'
+ };
+}
+const workspaces=handoffWorkspaces();
 let brandData={}, pillars=[], opportunities=[], catalog=[], prompts=[];
 function currentWorkspace(){return workspaceOf(state.brand);}
 function syncWorkspace(){
@@ -211,7 +282,7 @@ function hubDefaultAccent(){
  const heart=window.KeepBrand&&window.KeepBrand.getHeart?window.KeepBrand.getHeart(state.brand):null;
  const palette=heart&&heart.imagery&&heart.imagery.palette;
  if(Array.isArray(palette)&&palette[1])return palette[1];
- if(state.brand==='Heliora')return '#1F4D3A';
+ if(state.brand==='Intrivia')return '#1F4D3A';
  return '#4B6BFB';
 }
 function hubPageExtras(){
@@ -421,12 +492,12 @@ function templateThumb(id){
  }
  return '<div class="template-thumb template-thumb--digest" aria-hidden="true"><i class="tt-kicker"></i><i class="tt-title"></i><i class="tt-line"></i><i class="tt-line short"></i><div class="tt-media"></div><i class="tt-block"></i><i class="tt-line"></i><div class="tt-callout"></div><i class="tt-line short"></i></div>';
 }
-function templatePickerMarkup(selectedId){
- const templates=window.KeepBrand&&window.KeepBrand.listTemplates?window.KeepBrand.listTemplates():[{id:'digest',name:'Digest · Leitura leve',blurb:'Leitura rápida e escaneável.'},{id:'editorial',name:'Editorial · Leitura completa',blurb:'Matéria completa com FAQ.'}];
- const selected=(selectedId==='ebookgpt'?'digest':selectedId)||'digest';
- return '<div class="field template-field"><span>Template de artigo</span><p class="settings-help">Escolha o molde desta marca. Clique na miniatura para selecionar ou abra o template completo.</p><input type="hidden" name="templateId" id="settings-template-id" value="'+esc(selected)+'"><div class="template-picker" role="listbox" aria-label="Templates de artigo">'+templates.map(function(t){
+function templatePickerMarkup(selected){
+ const templates=(window.KeepBrand&&window.KeepBrand.listTemplates)?window.KeepBrand.listTemplates():[{id:'digest',name:'Digest',blurb:'Leitura leve'},{id:'editorial',name:'Editorial',blurb:'Leitura completa'}];
+ selected=selected||'digest';
+ return '<div class="field template-field"><span>Template de artigo</span><p class="settings-help">Escolha o molde desta marca. Abra o template completo se quiser ver a estrutura.</p><input type="hidden" name="templateId" id="settings-template-id" value="'+esc(selected)+'"><div class="template-picker template-picker--list" role="listbox" aria-label="Templates de artigo">'+templates.map(function(t){
   const active=t.id===selected;
-  return '<article class="template-pick'+(active?' is-active':'')+'" role="option" aria-selected="'+(active?'true':'false')+'" data-action="pick-template" data-id="'+esc(t.id)+'"><div class="template-pick-media">'+templateThumb(t.id)+(active?'<span class="template-pick-badge">'+icon('check',12)+' Ativo</span>':'')+'</div><div class="template-pick-body"><strong>'+esc(t.name)+'</strong><p>'+esc(t.blurb||'')+'</p><button type="button" class="btn ghost small" data-action="preview-template" data-id="'+esc(t.id)+'">Ver template completo '+icon('external',13)+'</button></div></article>';
+  return '<article class="template-pick template-pick--plain'+(active?' is-active':'')+'" role="option" aria-selected="'+(active?'true':'false')+'" data-action="pick-template" data-id="'+esc(t.id)+'"><div class="template-pick-body"><strong>'+esc(t.name)+(active?' <em class="template-pick-inline">Ativo</em>':'')+'</strong><p>'+esc(t.blurb||'')+'</p><button type="button" class="btn ghost small" data-action="preview-template" data-id="'+esc(t.id)+'">Ver template completo '+icon('external',13)+'</button></div></article>';
  }).join('')+'</div></div>';
 }
 function previewTemplateModal(id){
@@ -491,9 +562,20 @@ function workspaceSettingsModal(){
  modal('Workspace · '+esc(state.brand),body,foot,true,'Configurações da marca · Brand Heart incluso');
 }
 function workspacePickerModal(){
- modal('Cada marca, uma nova perspectiva.','<p style="margin-bottom:15px">Escolha a marca que você quer acompanhar. Contas criadas por você podem ser excluídas.</p>'
+ const rows=allWorkspaceNames().map(function(b){
+  const w=workspaceOf(b);
+  const active=isWorkspaceActive(b);
+  const current=state.brand===b&&active;
+  return '<div class="option-card workspace-row'+(active?'':' is-inactive')+'" style="background:white;width:100%;display:flex;align-items:center;gap:10px;text-align:left">'
+   +'<button style="flex:1;border:0;background:none;display:flex;align-items:center;gap:10px;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:0" data-action="switch-brand" data-value="'+esc(b)+'" '+(active?'':'disabled')+'>'
+   +workspaceAvatarMarkup(b)+'<span style="flex:1;min-width:0"><strong>'+esc(b)+'</strong><p>'+esc(w.brandData.domain||'')+(active?'':' · desativado')+'</p></span>'
+   +(current?icon('check',17):'')+'</button>'
+   +'<button type="button" class="icon-btn'+(active?'':' is-activate')+'" data-action="toggle-workspace" data-value="'+esc(b)+'" data-active="'+(active?'1':'0')+'" aria-label="'+(active?'Desativar ':'Ativar ')+esc(b)+'" title="'+(active?'Desativar workspace':'Ativar workspace')+'">'+icon(active?'trash':'refresh',16)+'</button>'
+   +'</div>';
+ }).join('');
+ modal('Workspaces','<p style="margin-bottom:15px">Escolha a marca. O ícone desativa ou reativa sem apagar dados — vale para todas, inclusive as do início.</p>'
   +'<button type="button" class="option-card workspace-config-card" data-action="workspace-settings" style="width:100%;text-align:left;margin-bottom:14px">'+icon('gear',16)+'<span><strong>Configurar '+esc(state.brand)+'</strong><p>Nome, imagem da marca e Brand Heart</p></span></button>'
-  +visibleWorkspaceNames().map(function(b){const w=workspaceOf(b);const custom=isCustomWorkspace(b);return '<div class="option-card" style="background:white;width:100%;display:flex;align-items:center;gap:10px;text-align:left"><button style="flex:1;border:0;background:none;display:flex;align-items:center;gap:10px;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:0" data-action="switch-brand" data-value="'+esc(b)+'">'+workspaceAvatarMarkup(b)+'<span style="flex:1;min-width:0"><strong>'+esc(b)+'</strong><p>'+esc(w.brandData.domain||'')+'</p></span>'+(state.brand===b?icon('check',17):'')+'</button>'+(custom?'<button class="icon-btn" data-action="delete-workspace" data-value="'+esc(b)+'" aria-label="Excluir '+esc(b)+'" title="Excluir conta">'+icon('trash',16)+'</button>':'')+'</div>';}).join('')
+  +rows
   +'<button class="btn secondary wide" style="margin-top:14px" data-action="new-workspace">Nova marca</button>');
 }
 function accountDisplayName(){
@@ -609,20 +691,43 @@ function catalogRows(list){
 }
 function radar(){
  const selected=state.radarPillar;
- return pageTitle('Uma pergunta. Muitas possibilidades.','Descubra os assuntos que merecem uma boa resposta da sua marca.',btn('Como funciona o radar','radar-help','secondary','help'))+
+ return pageTitle('Uma pergunta. Muitas possibilidades.','Descubra os assuntos que merecem uma boa resposta da sua marca.',btn('Atualizar Harvest','run-harvest','secondary','refresh')+btn('Como funciona','radar-help','secondary','help'))+
  '<div class="tabs"><button data-action="radar-tab" data-tab="opportunities" class="'+(state.radarTab==='opportunities'?'active':'')+'">Oportunidades de conteúdo</button><button data-action="radar-tab" data-tab="catalog" class="'+(state.radarTab==='catalog'?'active':'')+'">Catálogo de artigos</button></div>'+
  '<div class="pillar-grid">'+pillars.map(p=>'<button class="pillar-card '+(selected===p.name?'active':'')+'" data-action="pillar" data-value="'+p.name+'" aria-pressed="'+(selected===p.name)+'">'+icon(p.icon,20)+'<strong>'+p.name+'</strong><span>'+p.count+' conteúdos ilustrativos</span></button>').join('')+'</div>'+
  '<div class="filters"><label class="input-wrap">'+icon('search',15)+'<input id="radar-search" type="search" placeholder="Busque uma pergunta, artigo ou assunto" value="'+esc(state.radarSearch)+'" aria-label="Buscar no radar"></label><button class="filter-chip '+(selected==='Todos'?'active':'')+'" data-action="pillar" data-value="Todos">Todos os assuntos</button><select id="radar-lang" aria-label="Idioma"><option value="Todos">Todos os idiomas</option><option>PT-BR</option><option>PT-PT</option><option>EN-GB</option><option>EN-US</option><option>DE</option><option>NL</option><option>FR</option><option>ES</option><option>IT</option></select></div>'+
  '<div id="radar-results">'+radarResults()+'</div>';
 }
+function synthesizeRadarOpportunity(query){
+ const q=String(query||'').trim();
+ if(q.length<2)return null;
+ const pillar=(pillars[0]&&pillars[0].name)||'Presença da marca';
+ const title=q.charAt(0).toUpperCase()+q.slice(1);
+ return {
+  id:'search-'+q.toLowerCase().replace(/\s+/g,'-').slice(0,48),
+  title: title.match(/\?$/) ? title : ('Como '+state.brand+' responde a “'+title+'”?'),
+  pillar:pillar,
+  intent:'Busca no Radar · lacuna a validar',
+  text:'O handoff de '+state.brand+' ainda não tem pauta fechada para “'+q+'”. Isso vira oportunidade: artigo com voz da marca, FAQ citável e próximo passo comercial.',
+  keyword:q.toLowerCase(),
+  type:'Meio',
+  icon:'radar',
+  _synthetic:true
+ };
+}
 function radarResults(){
- const selected=state.radarPillar,q=state.radarSearch.toLowerCase(),lang=$('#radar-lang')?.value||'Todos';
+ const selected=state.radarPillar,q=state.radarSearch.toLowerCase().trim(),lang=$('#radar-lang')?.value||'Todos';
  if(state.radarTab==='catalog'){
   const list=catalog.filter(a=>(selected==='Todos'||a.pillar===selected)&&a.title.toLowerCase().includes(q)&&(lang==='Todos'||a.lang===lang));
-  return '<section class="panel no-pad">'+(state.brand==='Avalon'&&!catalog.length?'<div class="insight-note" style="margin:16px">'+icon('spark',18)+'<div><strong>Insights ainda não publicados.</strong><br>Use as oportunidades e o template Hermes para abrir o hub.</div></div>':'')+'<div class="table-wrap"><table class="data-table"><thead><tr><th>Artigo</th><th>Assunto</th><th>Idioma</th><th>Palavras</th><th>Links úteis</th><th>Qualidade</th><th></th></tr></thead><tbody>'+catalogRows(list)+'</tbody></table></div><div class="table-footer"><span>'+list.length+(state.brand==='Avalon'?' matérias no Insights':' artigos de exemplo')+'</span><span>Catálogo '+state.brand+'</span></div></section>';
+  const emptyCatalog=q?empty('Nenhum artigo no catálogo com “'+esc(state.radarSearch)+'”.','O Radar busca no handoff indexado desta marca. Tente outro termo ou abra Oportunidades.'):empty('Catálogo ainda vazio.','Quando o harvest rodar, os artigos do site aparecem aqui.');
+  return '<section class="panel no-pad">'+(state.brand==='Avalon'&&!catalog.length?'<div class="insight-note" style="margin:16px">'+icon('spark',18)+'<div><strong>Insights ainda não publicados.</strong><br>Use as oportunidades e o template Hermes para abrir o hub.</div></div>':'')+(list.length?'<div class="table-wrap"><table class="data-table"><thead><tr><th>Artigo</th><th>Assunto</th><th>Idioma</th><th>Palavras</th><th>Links úteis</th><th>Qualidade</th><th></th></tr></thead><tbody>'+catalogRows(list)+'</tbody></table></div><div class="table-footer"><span>'+list.length+(state.brand==='Avalon'?' matérias no Insights':' artigos do handoff')+'</span><span>Catálogo '+state.brand+'</span></div>':emptyCatalog)+'</section>';
  }
- const list=opportunities.filter(o=>(selected==='Todos'||o.pillar===selected)&&(o.title+' '+o.keyword).toLowerCase().includes(q));
- return '<div class="insight-note">'+icon('spark',18)+'<div><strong>A melhor pauta é a que tem um motivo.</strong><br>Estes exemplos mostram como conectar as dúvidas do público ao conhecimento da sua marca.</div></div>'+(list.length?'<div class="three-col">'+list.map(opportunityCard).join('')+'</div>':empty('Ainda não encontramos uma pergunta.','Experimente outro termo ou veja todos os assuntos.'));
+ let list=opportunities.filter(o=>(selected==='Todos'||o.pillar===selected)&&(o.title+' '+o.keyword+' '+(o.text||'')).toLowerCase().includes(q));
+ let note='Oportunidades do handoff Keep para '+esc(state.brand)+' — perguntas reais, gaps de citação e pautas do mês.';
+ if(q&&!list.length){
+  const hit=synthesizeRadarOpportunity(state.radarSearch);
+  if(hit){list=[hit];note='Nada no handoff bateu com “'+esc(state.radarSearch)+'”. O Radar abriu uma oportunidade nova para '+esc(state.brand)+'.';}
+ }
+ return '<div class="insight-note">'+icon('spark',18)+'<div><strong>A melhor pauta é a que tem um motivo.</strong><br>'+note+'</div></div>'+(list.length?'<div class="three-col">'+list.map(opportunityCard).join('')+'</div>':empty('Ainda não há oportunidades neste filtro.','Limpe a busca ou escolha outro assunto.'));
 }
 function empty(title,desc){return '<div class="empty">'+icon('search',30)+'<h3>'+title+'</h3><p>'+desc+'</p></div>';}
 function promptPage(){
@@ -632,28 +737,35 @@ function promptPage(){
  '<div class="filters"><label class="input-wrap">'+icon('search',15)+'<input id="prompt-search" type="search" value="'+esc(state.promptSearch)+'" placeholder="Busque uma dúvida ou um assunto" aria-label="Buscar perguntas"></label>'+(state.promptTab==='ia'?['Todos','ChatGPT','Perplexity','Gemini'].map(e=>'<button class="filter-chip '+(state.promptEngine===e?'active':'')+'" data-action="prompt-engine" data-value="'+e+'">'+e+'</button>').join(''):'')+'</div><div id="prompt-results">'+promptResults()+'</div>';
 }
 function promptResults(){
- const q=state.promptSearch.toLowerCase();
+ const q=state.promptSearch.toLowerCase().trim();
  if(state.promptTab==='google'){
- const rows=opportunities.filter(o=>(o.keyword+o.title).toLowerCase().includes(q));
- return '<section class="panel no-pad"><div class="table-wrap"><table class="data-table"><thead><tr><th>Uma busca pode começar assim</th><th>Assunto</th><th>O que fazer com ela</th><th></th></tr></thead><tbody>'+rows.map(o=>'<tr><td class="title-cell">'+o.keyword+'<small>Termo ilustrativo · Brasil · português</small></td><td>'+pill(o.pillar)+'</td><td>Explorar uma resposta útil</td><td>'+btn('Ver pauta','brief','small secondary','arrow','data-id="'+o.id+'"')+'</td></tr>').join('')+'</tbody></table></div>'+(rows.length?'':empty('Nenhuma busca encontrada.','Tente uma palavra diferente.'))+'</section>';
+ let rows=opportunities.filter(o=>(o.keyword+o.title+(o.text||'')).toLowerCase().includes(q));
+ if(q&&!rows.length){
+  const hit=synthesizeRadarOpportunity(state.promptSearch);
+  if(hit)rows=[hit];
  }
- const list=prompts.filter(p=>(state.promptEngine==='Todos'||p.engine===state.promptEngine)&&p.q.toLowerCase().includes(q));
- return '<section class="panel no-pad"><div class="table-wrap"><table class="data-table"><thead><tr><th>O que as pessoas podem perguntar</th><th>Ferramenta</th><th>Sua marca na resposta</th><th></th></tr></thead><tbody>'+list.map(p=>'<tr><td class="title-cell">'+p.q+'<small>'+p.pillar+'</small></td><td><span class="engine-tag">'+p.engine+'</span></td><td>'+pill(p.status,p.status==='Citada'?'green':p.status==='Parcial'?'amber':'gray',true)+'</td><td>'+btn('Ver oportunidade','prompt-detail','small secondary','arrow','data-id="'+prompts.indexOf(p)+'"')+'</td></tr>').join('')+'</tbody></table></div>'+(list.length?'':empty('Nenhuma pergunta com esse termo.','Tente outra busca.'))+'<div class="table-footer"><span>'+list.length+' perguntas ilustrativas</span><span>Respostas simuladas para explorar a UI</span></div></section>';
+ return '<section class="panel no-pad"><div class="table-wrap"><table class="data-table"><thead><tr><th>Uma busca pode começar assim</th><th>Assunto</th><th>O que fazer com ela</th><th></th></tr></thead><tbody>'+rows.map(o=>'<tr><td class="title-cell">'+esc(o.keyword)+'<small>'+(o._synthetic?'Sugestão do Radar · ':'Handoff · ')+'Brasil · português</small></td><td>'+pill(o.pillar)+'</td><td>'+(o._synthetic?'Abrir pauta a partir da busca':'Explorar uma resposta útil')+'</td><td>'+btn('Ver pauta','brief','small secondary','arrow','data-id="'+esc(String(o.id))+'"')+'</td></tr>').join('')+'</tbody></table></div>'+(rows.length?'':empty('Nenhuma busca encontrada.','Tente uma palavra diferente.'))+'</section>';
+ }
+ let list=prompts.filter(p=>(state.promptEngine==='Todos'||p.engine===state.promptEngine)&&p.q.toLowerCase().includes(q));
+ if(q&&!list.length){
+  list=[{q:state.promptSearch,engine:state.promptEngine==='Todos'?'ChatGPT':state.promptEngine,status:'Invisível',pillar:(pillars[0]&&pillars[0].name)||'Presença da marca',gap:'Busca sem cobertura no handoff de '+state.brand+'. Priorize um artigo citável com Brand Heart.',_synthetic:true}];
+ }
+ return '<section class="panel no-pad"><div class="table-wrap"><table class="data-table"><thead><tr><th>O que as pessoas podem perguntar</th><th>Ferramenta</th><th>Sua marca na resposta</th><th></th></tr></thead><tbody>'+list.map((p,i)=>'<tr><td class="title-cell">'+esc(p.q)+'<small>'+esc(p.pillar||'')+(p._synthetic?' · sugestão do Radar':'')+'</small></td><td><span class="engine-tag">'+esc(p.engine)+'</span></td><td>'+pill(p.status,p.status==='Citada'?'green':p.status==='Parcial'?'amber':'gray',true)+'</td><td>'+(p._synthetic?'':btn('Ver oportunidade','prompt-detail','small secondary','arrow','data-id="'+prompts.indexOf(p)+'"'))+'</td></tr>').join('')+'</tbody></table></div>'+(list.length?'':empty('Nenhuma pergunta com esse termo.','Tente outra busca.'))+'<div class="table-footer"><span>'+list.length+' perguntas do handoff</span><span>'+esc(state.brand)+' · Radar Keep</span></div></section>';
 }
 const issuesAgro=[
- {title:'Cada artigo precisa do seu próprio endereço de referência.',desc:'A referência principal está apontando para a página inicial.',priority:'Prioridade alta',technical:'Canonical global fixo',detail:'O handoff identifica uma canonical para a home no cabeçalho global. Cada artigo deve apontar para sua própria URL, sem tags duplicadas.',code:'<link rel="canonical" href="https://nordwerk.eu/artigos/seu-artigo/" />',task:'Revisar a canonical no tema e no plugin de SEO.'},
- {title:'Ajude as IAs a entender quem publica e o que é o artigo.',desc:'Falta uma identificação estruturada para organização e conteúdo.',priority:'Prioridade alta',technical:'Dados estruturados ausentes',detail:'A Nordwerk está sem marcações Article, Organization e FAQPage no diagnóstico de referência. A estrutura deve refletir o conteúdo de cada página.',code:'{ "@context": "https://schema.org", "@type": "Article", "headline": "Título real do artigo", "publisher": { "@type": "Organization", "name": "Nordwerk" } }',task:'Definir e implementar os dados estruturados de cada tipo de página.'},
+ {title:'Cada artigo precisa do seu próprio endereço de referência.',desc:'A referência principal está apontando para a página inicial.',priority:'Prioridade alta',technical:'Canonical global fixo',detail:'O handoff identifica uma canonical para a home no cabeçalho global. Cada artigo deve apontar para sua própria URL, sem tags duplicadas.',code:'<link rel="canonical" href="https://adfert.com.br/artigos/seu-artigo/" />',task:'Revisar a canonical no tema e no plugin de SEO.'},
+ {title:'Ajude as IAs a entender quem publica e o que é o artigo.',desc:'Falta uma identificação estruturada para organização e conteúdo.',priority:'Prioridade alta',technical:'Dados estruturados ausentes',detail:'A Adfert está sem marcações Article, Organization e FAQPage no diagnóstico de referência. A estrutura deve refletir o conteúdo de cada página.',code:'{ "@context": "https://schema.org", "@type": "Article", "headline": "Título real do artigo", "publisher": { "@type": "Organization", "name": "Adfert" } }',task:'Definir e implementar os dados estruturados de cada tipo de página.'},
  {title:'O título principal precisa aparecer no lugar certo.',desc:'No diagnóstico, o rodapé usa o nível de título que falta ao artigo.',priority:'Prioridade média',technical:'Hierarquia H1 invertida',detail:'O tema usa H1 para títulos de rodapé e H2 para o título do artigo. Uma hierarquia clara facilita a leitura do conteúdo.',code:'<article>\n  <h1>Título do artigo</h1>\n  <h2>Uma seção do conteúdo</h2>\n</article>',task:'Ajustar os níveis dos títulos no template de artigos.'},
- {title:'Uma boa leitura também pode mostrar um próximo passo.',desc:'Há artigos sem conexão para páginas de soluções.',priority:'Oportunidade',technical:'Artigos sem links comerciais',detail:'O handoff registra 30 artigos em português sem links comerciais na Nordwerk e 14 na Heliora. Inclua ligações quando elas ajudarem o leitor a continuar.',code:'<a href="/nossas-solucoes/">Conheça soluções relacionadas a este assunto</a>',task:'Relacionar artigos a soluções e inserir links úteis no contexto.'},
- {title:'Cada idioma precisa das suas próprias categorias.',desc:'Há categorias em outros idiomas misturadas às publicações.',priority:'Prioridade média',technical:'Categorias multilíngues',detail:'No diagnóstico da Nordwerk, posts em inglês e espanhol estão associados a categorias trocadas. Revise o mapeamento de idiomas.',code:'Português → categorias PT-BR\nEnglish → categories EN-US\nEspañol → categorías ES',task:'Revisar o mapeamento de categorias por idioma.'}
+ {title:'Uma boa leitura também pode mostrar um próximo passo.',desc:'Há artigos sem conexão para páginas de soluções.',priority:'Oportunidade',technical:'Artigos sem links comerciais',detail:'O handoff registra 30 artigos em português sem links comerciais na Adfert e 14 na Intrivia. Inclua ligações quando elas ajudarem o leitor a continuar.',code:'<a href="/nossas-solucoes/">Conheça soluções relacionadas a este assunto</a>',task:'Relacionar artigos a soluções e inserir links úteis no contexto.'},
+ {title:'Cada idioma precisa das suas próprias categorias.',desc:'Há categorias em outros idiomas misturadas às publicações.',priority:'Prioridade média',technical:'Categorias multilíngues',detail:'No diagnóstico da Adfert, posts em inglês e espanhol estão associados a categorias trocadas. Revise o mapeamento de idiomas.',code:'Português → categorias PT-BR\nEnglish → categories EN-US\nEspañol → categorías ES',task:'Revisar o mapeamento de categorias por idioma.'}
 ];
 const issuesAvalon=[{"title": "A Avalon ainda não tem um hub Insights para ser citada.", "desc": "Sem blog/insights, perguntas de compra ficam sem resposta evergreen.", "priority": "Prioridade alta", "technical": "Hub editorial ausente", "detail": "Snapshot 07/12/2026: avalonx.co sem /blog, /insights ou /artigos. Catálogo Keep = 0 posts.", "code": "Criar /insights com template Hermes Avalon (PT-BR).", "task": "Publicar as 2 pautas de dezembro no molde Hermes."}, {"title": "Schema precisa apresentar produtos, não só a empresa local.", "desc": "Há LocalBusiness/FAQ, falta SoftwareApplication para App e Yara.", "priority": "Prioridade alta", "technical": "Schema de produto ausente", "detail": "LLMs não conectam Avalon a kit de marketing, agentes criativos e CRM conversacional.", "code": "{ \"@type\": \"SoftwareApplication\", \"name\": \"App Avalon\" }", "task": "Injetar Organization + SoftwareApplication na home e nos Insights."}, {"title": "O domínio canônico precisa ser um só.", "desc": "Canonical da home aponta para avalonecossistema.com.br.", "priority": "Prioridade média", "technical": "Canonical cross-domain", "detail": "Autoridade diluída entre avalonx.co e o domínio antigo.", "code": "<link rel=\"canonical\" href=\"https://www.avalonx.co/\" />", "task": "Unificar canonical e redirects."}, {"title": "Cada Insight precisa de um próximo passo de produto.", "desc": "Quando o hub nascer, evite artigos órfãos de conversão.", "priority": "Oportunidade", "technical": "Links para App / Yara / Academy", "detail": "Template Hermes já exige CTA e links internos de produto.", "code": "<a href=\"https://www.avalonx.co/\">Conhecer o App Avalon</a>", "task": "Padronizar CTAs no contrato Hermes."}, {"title": "Comece em português; planeje idiomas depois.", "desc": "MVP BR-first sem hreflang até o hub existir.", "priority": "Prioridade média", "technical": "Multilíngue fase 2", "detail": "Contrato Hermes Avalon neste slice é só PT-BR.", "code": "language: pt", "task": "Validar PT-BR antes de abrir EN/ES."}];
 function issues(){return state.brand==="Avalon"?issuesAvalon:issuesAgro;}
 function auditPage(){
  const d=brandData[state.brand]||{ttfb:0,geo:0,orphans:0,langs:'PT-BR'};
  return pageTitle('Um site saudável ajuda a conversa a continuar.','Entenda o que precisa de cuidado. Sem se perder na lista de problemas.',btn('Verificar novamente','run-audit','secondary','refresh'))+
- '<div class="metric-grid"><div class="metric"><span>Primeira resposta do servidor</span><strong>'+(Number(d.ttfb)||0)+' <span style="font-size:12px">ms</span></strong><small>Referência histórica do handoff</small></div><div class="metric"><span>Leitura por ferramentas de IA</span><strong>'+(Number(d.geo)||0)+'<span style="font-size:13px;color:#b3b8cb"> /100</span></strong><small>'+(state.brand==='Nordwerk'?'Score do diagnóstico de referência':'Exemplo de score na demonstração')+'</small></div><div class="metric"><span>Artigos sem um próximo passo</span><strong>'+(Number(d.orphans)||0)+'</strong><small>Sem link para uma solução</small></div><div class="metric"><span>Idiomas no catálogo</span><strong>'+(state.brand==='Nordwerk'?'3':'1')+'</strong><small>'+(d.langs||'PT-BR')+'</small></div></div>'+
- '<section class="panel"><div class="panel-head"><div><h2>Comece pelo que faz diferença.</h2><p>Prioridades do diagnóstico. Abra cada item para entender o cuidado.</p></div>'+pill('5 pontos de atenção','amber')+'</div>'+issues().map((issue,i)=>'<div class="issue-row"><span class="issue-number">0'+(i+1)+'</span><div class="issue-content"><h3>'+(state.brand==='Heliora'&&i===0?'Um endereço não precisa de duas referências.':state.brand==='Heliora'&&i===1?'Sua empresa precisa ser reconhecida como empresa.':state.brand==='Heliora'&&i===4?'O conteúdo de outra marca está no seu site?':issue.title)+'</h3><p>'+(state.brand==='Heliora'&&i===0?'O handoff registra tags de título e canonical duplicadas.':state.brand==='Heliora'&&i===1?'A entidade publicadora aparece como Person em vez de Organization.':state.brand==='Heliora'&&i===4?'Quatro publicações herdadas citam a Nordwerk no título e endereço.':issue.desc)+'</p></div>'+pill(issue.priority,i<2?'red':i===3?'':'amber')+btn('Entender o ajuste','issue','secondary small','arrow','data-id="'+i+'"')+'</div>').join('')+'</section><div class="insight-note" style="margin-top:22px">'+icon('shield',19)+'<div><strong>Diagnóstico é começo. Contexto é parte do cuidado.</strong><br>Os itens mostram como a análise vira uma lista de trabalho. Nenhuma correção é aplicada a um site real neste protótipo.</div></div>';
+ '<div class="metric-grid"><div class="metric"><span>Primeira resposta do servidor</span><strong>'+(Number(d.ttfb)||0)+' <span style="font-size:12px">ms</span></strong><small>Referência histórica do handoff</small></div><div class="metric"><span>Leitura por ferramentas de IA</span><strong>'+(Number(d.geo)||0)+'<span style="font-size:13px;color:#b3b8cb"> /100</span></strong><small>'+(state.brand==='Adfert'?'Score do diagnóstico de referência':'Exemplo de score na demonstração')+'</small></div><div class="metric"><span>Artigos sem um próximo passo</span><strong>'+(Number(d.orphans)||0)+'</strong><small>Sem link para uma solução</small></div><div class="metric"><span>Idiomas no catálogo</span><strong>'+(state.brand==='Adfert'?'3':'1')+'</strong><small>'+(d.langs||'PT-BR')+'</small></div></div>'+
+ '<section class="panel"><div class="panel-head"><div><h2>Comece pelo que faz diferença.</h2><p>Prioridades do diagnóstico. Abra cada item para entender o cuidado.</p></div>'+pill('5 pontos de atenção','amber')+'</div>'+issues().map((issue,i)=>'<div class="issue-row"><span class="issue-number">0'+(i+1)+'</span><div class="issue-content"><h3>'+(state.brand==='Intrivia'&&i===0?'Um endereço não precisa de duas referências.':state.brand==='Intrivia'&&i===1?'Sua empresa precisa ser reconhecida como empresa.':state.brand==='Intrivia'&&i===4?'O conteúdo de outra marca está no seu site?':issue.title)+'</h3><p>'+(state.brand==='Intrivia'&&i===0?'O handoff registra tags de título e canonical duplicadas.':state.brand==='Intrivia'&&i===1?'A entidade publicadora aparece como Person em vez de Organization.':state.brand==='Intrivia'&&i===4?'Quatro publicações herdadas citam a Adfert no título e endereço.':issue.desc)+'</p></div>'+pill(issue.priority,i<2?'red':i===3?'':'amber')+btn('Entender o ajuste','issue','secondary small','arrow','data-id="'+i+'"')+'</div>').join('')+'</section><div class="insight-note" style="margin-top:22px">'+icon('shield',19)+'<div><strong>Diagnóstico é começo. Contexto é parte do cuidado.</strong><br>Os itens mostram como a análise vira uma lista de trabalho. Nenhuma correção é aplicada a um site real neste protótipo.</div></div>';
 }
 function articlesPage(){
  return pageTitle('Conteúdo bom começa por um motivo.','Rascunhos, ideias em movimento e artigos que já foram para o mundo.',btn('Novo artigo com IA','new-article','','plus'))+
@@ -749,16 +861,16 @@ function demoMediaForBrand(brand){
   {id:'avalon-video',name:'Apresentação Avalon.mp4',kind:'Vídeos',size:'Quadro ilustrativo',date:'Exemplo de mídia',icon:'video',color:'#dedcf0'},
   {id:'avalon-guide',name:'Guia editorial Avalon.pdf',kind:'Documentos',size:'Arquivo ilustrativo',date:'Exemplo de mídia',icon:'file',color:'#f1ebdf'}
  ];
- if(brand==='Heliora')return [
+ if(brand==='Intrivia')return [
   {id:'heliora-field',name:'Capa · proteção na lavoura',kind:'Imagens',size:'Modelo visual',date:'Exemplo de mídia',icon:'leaf',color:'#e3efdf'},
   {id:'heliora-nutri',name:'Capa · nutrição de precisão',kind:'Imagens',size:'Modelo visual',date:'Exemplo de mídia',icon:'flask',color:'#e4e9f3'},
-  {id:'heliora-video',name:'Apresentação Heliora.mp4',kind:'Vídeos',size:'Quadro ilustrativo',date:'Exemplo de mídia',icon:'video',color:'#dedcf0'},
-  {id:'heliora-guide',name:'Guia editorial Heliora.pdf',kind:'Documentos',size:'Arquivo ilustrativo',date:'Exemplo de mídia',icon:'file',color:'#f1ebdf'}
+  {id:'heliora-video',name:'Apresentação Intrivia.mp4',kind:'Vídeos',size:'Quadro ilustrativo',date:'Exemplo de mídia',icon:'video',color:'#dedcf0'},
+  {id:'heliora-guide',name:'Guia editorial Intrivia.pdf',kind:'Documentos',size:'Arquivo ilustrativo',date:'Exemplo de mídia',icon:'file',color:'#f1ebdf'}
  ];
- if(brand==='Nordwerk')return [
+ if(brand==='Adfert')return [
   {id:'field',name:'Capa · conhecimento no campo',kind:'Imagens',size:'Modelo visual',date:'Exemplo de mídia',icon:'leaf',color:'#e3efdf'},
   {id:'factory',name:'Capa · inovação e processos',kind:'Imagens',size:'Modelo visual',date:'Exemplo de mídia',icon:'flask',color:'#e4e9f3'},
-  {id:'video',name:'Apresentação Nordwerk.mp4',kind:'Vídeos',size:'Quadro ilustrativo',date:'Exemplo de mídia',icon:'video',color:'#dedcf0'},
+  {id:'video',name:'Apresentação Adfert.mp4',kind:'Vídeos',size:'Quadro ilustrativo',date:'Exemplo de mídia',icon:'video',color:'#dedcf0'},
   {id:'guide',name:'Guia de conteúdo editorial.pdf',kind:'Documentos',size:'Arquivo ilustrativo',date:'Exemplo de mídia',icon:'file',color:'#f1ebdf'}
  ];
  return [
@@ -916,7 +1028,13 @@ function modal(title,body,footer='',large=false,subtitle=''){
  document.body.style.overflow='hidden';
  requestAnimationFrame(()=>{const initial=$('.modal [autofocus]')||$('.modal input:not([type=radio])')||$('.modal button');initial?.focus();});
 }
-function briefModal(id){const o=opportunities.find(x=>x.id===Number(id));if(!o)return;modal('Uma boa pergunta para começar.',pill(o.pillar)+'<h3 style="font-size:23px;line-height:1.3">'+o.title+'</h3><p>'+o.text+'</p><div class="info-rows"><div class="info-row"><span>Palavra de partida</span><strong>'+o.keyword+'</strong></div><div class="info-row"><span>O momento da conversa</span><strong>'+o.intent+'</strong></div></div><h3>Um caminho possível para o artigo.</h3><ol><li>Explique o problema com uma situação real.</li><li>Organize os critérios que ajudam a decidir.</li><li>Responda às dúvidas mais comuns.</li><li>Conecte a leitura a uma solução que faça sentido.</li></ol><div class="modal-note">'+(currentWorkspace().hermes?'Rascunho no contrato templates/hermes-avalon-insights.md.':'Pauta ilustrativa. Acrescente a experiência da marca e referências antes de publicar.')+'</div>',btn('Voltar ao radar','close-modal','secondary','')+btn('Criar a partir desta pauta','new-from-brief','','spark','data-id="'+id+'"')); }
+function briefModal(id){
+ const key=String(id);
+ let o=opportunities.find(x=>String(x.id)===key||x.id===Number(id));
+ if(!o&&key.indexOf('search-')===0)o=synthesizeRadarOpportunity(state.radarSearch||state.promptSearch||key.replace(/^search-/,'').replace(/-/g,' '));
+ if(!o)return;
+ modal('Uma boa pergunta para começar.',pill(o.pillar)+'<h3 style="font-size:23px;line-height:1.3">'+esc(o.title)+'</h3><p>'+esc(o.text)+'</p><div class="info-rows"><div class="info-row"><span>Palavra de partida</span><strong>'+esc(o.keyword)+'</strong></div><div class="info-row"><span>O momento da conversa</span><strong>'+esc(o.intent)+'</strong></div></div><h3>Um caminho possível para o artigo.</h3><ol><li>Explique o problema com uma situação real.</li><li>Organize os critérios que ajudam a decidir.</li><li>Responda às dúvidas mais comuns.</li><li>Conecte a leitura a uma solução que faça sentido.</li></ol><div class="modal-note">'+(o._synthetic?'Sugestão aberta pelo Radar a partir da sua busca.':'Handoff Keep · ')+(currentWorkspace().hermes?' Rascunho no contrato templates/hermes-avalon-insights.md.':' Acrescente a experiência da marca e referências antes de publicar.')+'</div>',btn('Voltar ao radar','close-modal','secondary','')+btn('Criar a partir desta pauta','new-from-brief','','spark','data-id="'+esc(key)+'"'));
+}
 function newArticleModal(topic='',keyword='',selectedPillar){selectedPillar=selectedPillar||(pillars[0]&&pillars[0].name)||'Aditivos';
  modal('Toda boa resposta começa com uma pergunta.','<p>Diga sobre o que vamos conversar. O agente prepara um ponto de partida para a sua revisão.</p><form id="new-article-form"><label class="field"><span>Qual é a pauta?</span><input name="topic" value="'+esc(topic)+'" placeholder="Ex.: O que faz um fertilizante empedrar?" required autofocus maxlength="180"></label><div class="form-grid"><label class="field"><span>Termo principal</span><input name="keyword" value="'+esc(keyword)+'" placeholder="Uma busca que faz sentido"></label><label class="field"><span>O jeito da conversa</span><select name="tone"><option>Claro e próximo</option><option>Didático e técnico</option><option>Direto ao ponto</option></select></label><label class="field"><span>Assunto</span><select name="pillar">'+pillars.map(p=>'<option'+(p.name===selectedPillar?' selected':'')+'>'+p.name+'</option>').join('')+'</select></label><label class="field"><span>Idioma</span>'+articleLangSelect()+'</label></div><div class="modal-note">A demonstração monta um rascunho de exemplo para você testar o editor. Não há geração por IA ou publicação real.</div><button type="submit" class="btn wide" style="margin-top:20px">Preparar meu rascunho '+icon('spark',15)+'</button></form>');
 }
@@ -942,9 +1060,9 @@ const tourSlides=[
 function tourModal(){const s=tourSlides[state.tour];modal('Uma boa resposta muda tudo.','<div class="tour-slide"><div class="eyebrow">'+s.eyebrow+'</div><h3>'+s.h+'</h3><p>'+s.p+'</p><div class="tour-dots">'+tourSlides.map((x,i)=>'<span class="'+(i===state.tour?'active':'')+'"></span>').join('')+'</div></div><p class="fine-print">Apresentação interativa do conceito. Este espaço também pode receber a VSL da campanha.</p>',(state.tour?btn('Voltar','tour-back','secondary','back'):'')+(state.tour<3?btn('Continuar','tour-next','','arrow'):routeLink('Explorar a plataforma','app/overview')),false,'Um passeio pela ideia, no seu ritmo.');}
 function issueModal(index){
  const issue=issues()[index];let description=issue.detail,code=issue.code;
- if(state.brand==='Heliora'&&index===0){description='O handoff da Heliora identifica dois títulos e duas tags canonical, vindos do tema e do plugin. O cuidado é definir uma única fonte para cada tag.';code='<title>Título único da página | Heliora</title>\n<link rel="canonical" href="https://heliora.eu/artigos/seu-artigo/" />';}
- if(state.brand==='Heliora'&&index===1){description='O handoff identifica a entidade publicadora como Person. Uma empresa deve ser identificada de forma coerente como Organization.';code='{ "@context": "https://schema.org", "@type": "Organization", "name": "Heliora" }';}
- if(state.brand==='Heliora'&&index===4){description='O handoff registra quatro artigos herdados que ainda citam a Nordwerk. Cada conteúdo precisa ser revisado para refletir a marca e evitar duplicação desnecessária.';code='Revisar: título · URL · conteúdo · autoria · redirecionamentos';}
+ if(state.brand==='Intrivia'&&index===0){description='O handoff da Intrivia identifica dois títulos e duas tags canonical, vindos do tema e do plugin. O cuidado é definir uma única fonte para cada tag.';code='<title>Título único da página | Intrivia</title>\n<link rel="canonical" href="https://intrivia.com.br/artigos/seu-artigo/" />';}
+ if(state.brand==='Intrivia'&&index===1){description='O handoff identifica a entidade publicadora como Person. Uma empresa deve ser identificada de forma coerente como Organization.';code='{ "@context": "https://schema.org", "@type": "Organization", "name": "Intrivia" }';}
+ if(state.brand==='Intrivia'&&index===4){description='O handoff registra quatro artigos herdados que ainda citam a Adfert. Cada conteúdo precisa ser revisado para refletir a marca e evitar duplicação desnecessária.';code='Revisar: título · URL · conteúdo · autoria · redirecionamentos';}
  modal('Vamos entender esse cuidado.',pill(issue.priority,index<2?'red':'amber')+'<h3>'+issue.technical+'</h3><p>'+description+'</p><h3>Uma referência para o ajuste</h3><pre>'+esc(code)+'</pre><div class="modal-note">A implementação precisa considerar o tema e os plugins do site. Nenhuma correção será aplicada por esta demonstração.</div>',btn('Fechar','close-modal','secondary','')+btn('Adicionar ao plano de ação','add-task','','plus','data-id="'+index+'"'));
 }
 function mediaModal(id){
@@ -995,7 +1113,7 @@ function compareTone(metric,value){
 }
 function compareModal(){
  const showAvalon=canSeeAvalon();
- const heads=showAvalon?['O que observar','Nordwerk','Heliora','Avalon']:['O que observar','Nordwerk','Heliora'];
+ const heads=showAvalon?['O que observar','Adfert','Intrivia','Avalon']:['O que observar','Adfert','Intrivia'];
  const rows=showAvalon
   ?[['Artigos PT','40','18','0'],['Total URLs','114','18','0'],['GEO /100','35','48','42'],['Autoridade','84','76','28'],['Idiomas','PT · EN · ES','PT-BR','PT-BR'],['TTFB','168 ms','269 ms','178 ms']]
   :[['Artigos PT','40','18'],['Total URLs','114','18'],['GEO /100','35','48'],['Autoridade','84','76'],['Idiomas','PT · EN · ES','PT-BR'],['TTFB','168 ms','269 ms']];
@@ -1012,7 +1130,7 @@ function compareModal(){
  }).join('');
  const body='<div class="compare-grid '+cols+'">'+heads.map(h=>'<div class="head">'+h+'</div>').join('')+cells+'</div><p class="fine-print">Última atualização '+updated+'</p>';
  const foot='<p class="compare-ttfb-note"><strong>TTFB</strong> · Time to First Byte: tempo até o servidor enviar o primeiro byte da página. Quanto menor, mais rápido o site começa a responder.</p>'+btn('Voltar ao painel','close-modal','','');
- modal(showAvalon?'Comparativo · Nordwerk, Heliora e Avalon':'Comparativo · Nordwerk e Heliora',body,foot,true);
+ modal(showAvalon?'Comparativo · Adfert, Intrivia e Avalon':'Comparativo · Adfert e Intrivia',body,foot,true);
 }
 function go(path){
  if(location.pathname===path){route();return;}
@@ -1171,22 +1289,22 @@ const actions={
  'tour':()=>{state.tour=0;tourModal();},'tour-next':()=>{state.tour=Math.min(3,state.tour+1);tourModal();},'tour-back':()=>{state.tour=Math.max(0,state.tour-1);tourModal();},
  'compare':compareModal,
  'workspace':()=>workspacePickerModal(),
- 'switch-brand':el=>{const next=clampBrand(el.dataset.value);if(el.dataset.value!==next){toast('Este workspace não está disponível na sua conta.');return;}if(next===state.brand){closeModal();return;}stashWorkspace(state.brand);state.brand=next;applyWorkspaceBag(next);if(!state.articleTitle&&!state.articleHtml)resetArticleForBrand(next);syncWorkspace();persist();closeModal();rerender();toast('Você está no workspace '+state.brand+'.');},
- 'delete-workspace':el=>{const name=el.dataset.value;if(!isCustomWorkspace(name)){toast('Marcas de demonstração não podem ser excluídas.');return;}if(!window.confirm('Excluir a conta "'+name+'" deste navegador?'))return;if(!deleteCustomWorkspace(name))return;closeModal();rerender();toast('Conta '+name+' excluída.');actions.workspace();},
+ 'switch-brand':el=>{if(!isWorkspaceActive(el.dataset.value)){toast('Ative este workspace antes de entrar.');return;}const next=clampBrand(el.dataset.value);if(el.dataset.value!==next){toast('Este workspace não está disponível na sua conta.');return;}if(next===state.brand){closeModal();return;}stashWorkspace(state.brand);state.brand=next;applyWorkspaceBag(next);if(!state.articleTitle&&!state.articleHtml)resetArticleForBrand(next);syncWorkspace();persist();closeModal();rerender();toast('Você está no workspace '+state.brand+'.');},
+ 'toggle-workspace':el=>{const name=el.dataset.value;const makeActive=el.dataset.active!=='1';if(!setWorkspaceActive(name,makeActive))return;closeModal();rerender();toast(makeActive?('Workspace '+name+' ativado.'):('Workspace '+name+' desativado.'));actions.workspace();},
  'help':()=>setHelpOpen(!state.helpOpen),
  'help-close':()=>setHelpOpen(false),
  'radar-help':()=>modal('A pauta começa na pergunta.','<p>O radar previsto no produto cruza sugestões de busca, perguntas em ferramentas de IA e o catálogo do site. Nesta UI, você explora exemplos organizados em seis assuntos.</p><h3>Uma forma simples de começar</h3><ol><li>Escolha um assunto ou faça uma busca.</li><li>Abra uma pergunta e entenda a intenção.</li><li>Leve a pauta para o agente editorial.</li></ol>',btn('Entendi. Vamos explorar.','close-modal','','')),
  'radar-tab':el=>{state.radarTab=el.dataset.tab;rerender();},
  'pillar':el=>{state.radarPillar=el.dataset.value;rerender();},
  'brief':el=>briefModal(el.dataset.id),
- 'new-from-brief':el=>{const o=opportunities.find(o=>o.id===Number(el.dataset.id));newArticleModal(o.title,o.keyword,o.pillar);},
+ 'new-from-brief':el=>{const key=String(el.dataset.id);let o=opportunities.find(x=>String(x.id)===key||x.id===Number(key));if(!o&&key.indexOf('search-')===0)o=synthesizeRadarOpportunity(state.radarSearch||key);if(!o)return;newArticleModal(o.title,o.keyword,o.pillar);},
  'new-article':()=>newArticleModal(),
  'prompt-tab':el=>{state.promptTab=el.dataset.tab;rerender();},
  'prompt-engine':el=>{state.promptEngine=el.dataset.value;rerender();},
  'prompt-help':()=>modal('Uma pergunta também pode abrir uma porta.','<p>O Keep propõe observar como as marcas aparecem em respostas de IA e em buscas. A ideia é transformar lacunas em conteúdo útil.</p><h3>O que os status significam?</h3><ul><li><strong>Citada:</strong> a marca faz parte da resposta.</li><li><strong>Parcial:</strong> o assunto aparece, mas falta uma ligação clara.</li><li><strong>Invisível:</strong> a marca não aparece no exemplo analisado.</li></ul><div class="modal-note">Os status desta demonstração são simulados e não são resultados atuais dos buscadores.</div>',btn('Continuar explorando','close-modal','','')),
  'prompt-detail':el=>{const p=prompts[Number(el.dataset.id)];modal('Uma resposta pode começar por aqui.',pill(p.engine)+'<h3 style="font-size:21px;line-height:1.4">'+p.q+'</h3>'+pill(p.status,p.status==='Citada'?'green':'amber')+'<h3>Onde sua marca pode acrescentar.</h3><p>'+p.gap+'</p><div class="modal-note">Exemplo de análise. A demonstração não consulta a ferramenta de IA.</div>',btn('Voltar','close-modal','secondary','')+btn('Transformar em pauta','new-prompt-article','','spark','data-id="'+el.dataset.id+'"'));},
  'new-prompt-article':el=>newArticleModal(prompts[Number(el.dataset.id)].q,'',prompts[Number(el.dataset.id)].pillar),
- 'run-audit':el=>{el.disabled=true;el.innerHTML=icon('refresh',14)+' Organizando o diagnóstico…';setTimeout(()=>{if(el.isConnected){el.disabled=false;el.innerHTML='Verificar novamente '+icon('refresh',14);}toast('Diagnóstico demonstrativo atualizado. Nenhum site real foi consultado.');},1600);},
+ 'run-audit':el=>{el.disabled=true;el.innerHTML=icon('refresh',14)+' Rodando Harvest…';runKeepHarvest({brand:state.brand}).finally(()=>{if(el&&el.isConnected){el.disabled=false;el.innerHTML='Verificar novamente '+icon('refresh',14);}});},
  'issue':el=>issueModal(Number(el.dataset.id)),
  'add-task':el=>{closeModal();toast('Cuidado adicionado ao plano de ação demonstrativo.');},
  'open-catalog':el=>{const a=catalog[Number(el.dataset.index)];modal('Um olhar sobre este artigo.',pill(a.pillar)+'<h3 style="font-size:22px;line-height:1.35">'+a.title+'</h3><div class="info-rows">'+[['Palavras',a.words],['Idioma',a.lang],['Leitura editorial',a.score+'/100'],['Ligações úteis',a.links],['Referência de publicação',a.date]].map(r=>'<div class="info-row"><span>'+r[0]+'</span><strong>'+r[1]+'</strong></div>').join('')+'</div><div class="modal-note">Artigo de exemplo para explorar o catálogo. O texto no editor será demonstrativo.</div>',btn('Fechar','close-modal','secondary','')+btn('Abrir no editor','edit-article','','pen','data-title="'+esc(a.title)+'"'));},
@@ -1221,14 +1339,14 @@ const actions={
  'plans':plansModal,
  'toggle-notify':el=>{state.notify[el.dataset.id]=!state.notify[el.dataset.id];el.classList.toggle('on',state.notify[el.dataset.id]);el.setAttribute('aria-checked',String(state.notify[el.dataset.id]));},
  'save-settings':()=>{state.profile=$('#settings-name').value.trim()||'Matheus';setWorkspaceSiteName(state.brand,$('#settings-workspace').value.trim()||state.brand);persist();rerender();toast('Preferências de '+state.brand+' salvas neste navegador.');},
- 'pick-template':el=>{const id=el.dataset.id;const input=$('#settings-template-id');if(input)input.value=id;$$('.template-pick').forEach(function(card){const on=card.dataset.id===id;card.classList.toggle('is-active',on);card.setAttribute('aria-selected',on?'true':'false');const badge=card.querySelector('.template-pick-badge');if(on&&!badge){const media=card.querySelector('.template-pick-media');if(media){const span=document.createElement('span');span.className='template-pick-badge';span.innerHTML=icon('check',12)+' Ativo';media.appendChild(span);}}if(!on&&badge)badge.remove();});},
+ 'pick-template':el=>{const id=el.dataset.id;const input=$('#settings-template-id');if(input)input.value=id;$$('.template-pick').forEach(function(card){const on=card.dataset.id===id;card.classList.toggle('is-active',on);card.setAttribute('aria-selected',on?'true':'false');const title=card.querySelector('.template-pick-body strong');if(title){const inline=title.querySelector('.template-pick-inline');if(on&&!inline){const em=document.createElement('em');em.className='template-pick-inline';em.textContent='Ativo';title.appendChild(document.createTextNode(' '));title.appendChild(em);}if(!on&&inline)inline.remove();}const badge=card.querySelector('.template-pick-badge');if(badge)badge.remove();});},
  'preview-template':el=>previewTemplateModal(el.dataset.id),
  'back-brand-heart':()=>workspaceSettingsModal(),
  'use-template':el=>{const id=el.dataset.id;if(window.KeepBrand&&window.KeepBrand.saveHeart){const current=window.KeepBrand.getHeart(state.brand);window.KeepBrand.saveHeart(state.brand,Object.assign({},current,{templateId:id}));}workspaceSettingsModal();toast('Template '+id+' selecionado. Salve o Brand Heart se mudar mais campos.');},
  'pick-author-photo':()=>$('#settings-author-file')?.click(),
  'pick-style-ref':()=>$('#settings-style-file')?.click(),
  'clear-attach':el=>{const target=el.dataset.target;if(target==='authorPhoto'){const input=$('#settings-author-photo');if(input)input.value='';}if(target==='styleRef'){const input=$('#settings-style-ref');if(input)input.value='';}if(target==='brandImage'){const input=$('#settings-brand-image');if(input)input.value='';setWorkspaceBrandImage(state.brand,'');persist();}if(window.KeepBrand&&window.KeepBrand.saveHeart&&(target==='authorPhoto'||target==='styleRef')){const current=window.KeepBrand.getHeart(state.brand);const next=Object.assign({},current,{voice:Object.assign({},current.voice),imagery:Object.assign({},current.imagery)});if(target==='authorPhoto')next.voice.authorPhoto='';if(target==='styleRef')next.imagery.styleRef='';window.KeepBrand.saveHeart(state.brand,next);}if(document.getElementById('workspace-settings-form'))workspaceSettingsModal();else rerender();toast('Anexo removido.');},
- 'ai-author':()=>{const presets={Avalon:{name:'Ana Avalon',tone:'clara, operador, sem hype'},Nordwerk:{name:'Equipe Técnica Nordwerk',tone:'direto, técnico'},Heliora:{name:'Time Heliora',tone:'próximo do campo'}};const pick=presets[state.brand]||{name:'Autor '+state.brand,tone:'claro e útil'};if(window.KeepBrand&&window.KeepBrand.saveHeart){const current=window.KeepBrand.getHeart(state.brand);const initials=String(pick.name).replace(/[^A-Za-zÀ-ÿ]/g,' ').trim().split(/\s+/).slice(0,2).map(p=>p[0]||'').join('').toUpperCase()||'KE';const svg='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#221C7A"/><text x="120" y="132" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="64" font-weight="700">'+initials+'</text></svg>');window.KeepBrand.saveHeart(state.brand,{voice:Object.assign({},current.voice,{authorName:pick.name,authorPhoto:svg,tone:current.voice.tone||pick.tone}),imagery:current.imagery,templateId:current.templateId});}rerender();toast('Autor de demonstração criado para '+state.brand+'. Revise nome e foto.');},
+ 'ai-author':()=>{const presets={Avalon:{name:'Ana Avalon',tone:'clara, operador, sem hype'},Adfert:{name:'Equipe Técnica Adfert',tone:'direto, técnico'},Intrivia:{name:'Time Intrivia',tone:'próximo do campo'}};const pick=presets[state.brand]||{name:'Autor '+state.brand,tone:'claro e útil'};if(window.KeepBrand&&window.KeepBrand.saveHeart){const current=window.KeepBrand.getHeart(state.brand);const initials=String(pick.name).replace(/[^A-Za-zÀ-ÿ]/g,' ').trim().split(/\s+/).slice(0,2).map(p=>p[0]||'').join('').toUpperCase()||'KE';const svg='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#221C7A"/><text x="120" y="132" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="64" font-weight="700">'+initials+'</text></svg>');window.KeepBrand.saveHeart(state.brand,{voice:Object.assign({},current.voice,{authorName:pick.name,authorPhoto:svg,tone:current.voice.tone||pick.tone}),imagery:current.imagery,templateId:current.templateId});}rerender();toast('Autor de demonstração criado para '+state.brand+'. Revise nome e foto.');},
  'search':commandModal,
  'notifications':()=>{
   const list=(state.notifications&&state.notifications.length)?state.notifications:defaultNotifications();
@@ -1496,6 +1614,57 @@ document.addEventListener('change',e=>{
   });
  }
 });
+
+function runKeepHarvest(opts){
+ opts=opts||{};
+ const brand=opts.brand||state.brand;
+ const record=customWorkspaceRecords()[brand]||{};
+ const domain=opts.domain||record.domain||(workspaceOf(brand).brandData&&workspaceOf(brand).brandData.domain)||'';
+ if(!domain){toast('Informe um domínio para rodar o Harvest.');return Promise.resolve(null);}
+ if(!window.KeepHarvest||!window.KeepHarvest.run){toast('Cliente Keep Harvest não carregou.');return Promise.resolve(null);}
+ toast('Harvest Keep · lendo '+domain+'…');
+ return window.KeepHarvest.run({
+  name:brand,
+  domain:domain,
+  stack:opts.stack||record.stack||'auto',
+  langs:opts.langs||record.langs||(workspaceOf(brand).brandData&&workspaceOf(brand).brandData.langs)||'PT-BR',
+  limit:opts.limit||60
+ }).then(function(result){
+  if(!result||!result.radar)throw new Error('Harvest sem radar.');
+  window.KeepHarvest.applyToCustomWorkspace(brand, result.radar);
+  if(window.KeepHarvest.persistRemote){
+   window.KeepHarvest.persistRemote(brand, result).then(function(savedRemote){
+    if(savedRemote&&savedRemote.ok)toast('Harvest também gravado no Supabase.');
+   });
+  }
+  if(typeof saved!=='undefined'){try{Object.assign(saved,savedRead());}catch(e){}}
+  syncWorkspace();
+  persist();
+  rerender();
+  const via=result._endpoint&&String(result._endpoint).indexOf('supabase')>=0?'Edge':'local';
+  toast('Harvest pronto ('+via+') · '+(result.articles_indexed||0)+' URLs · Radar · '+brand+'.');
+  return result;
+ }).catch(function(err){
+  toast((err&&err.message)||'Harvest offline. Deploy keep-harvest no Supabase ou rode python3 scripts/keep_harvest_api.py');
+  return null;
+ });
+}
+
+window.addEventListener('keep:workspace-created',function(ev){
+ const d=(ev&&ev.detail)||{};
+ if(d.name){state.brand=clampBrand(d.name);syncWorkspace();persist();rerender();toast('Workspace '+d.name+' criado. Harvest em andamento…');}
+});
+window.addEventListener('keep:harvest-complete',function(ev){
+ const d=(ev&&ev.detail)||{};
+ if(!d.name)return;
+ if(state.brand===d.name||isCustomWorkspace(d.name)){syncWorkspace();persist();rerender();}
+ toast('Harvest de '+d.name+' concluiu · Radar pronto.');
+});
+window.addEventListener('keep:harvest-failed',function(ev){
+ const d=(ev&&ev.detail)||{};
+ toast('Harvest de '+(d.name||'marca')+' não respondeu. API local: python3 scripts/keep_harvest_api.py');
+});
+window.KeepRadarBootstrap=bootstrapCustomRadar;
 window.KeepPricing=KEEP_PRICING;
 window.KeepUI={route,go};
 if(window.KeepConsent&&typeof window.KeepConsent.init==='function'){

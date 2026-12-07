@@ -21,8 +21,27 @@ declare global {
       signOut: () => Promise<void>;
     };
     KeepUI: { route: () => void; go: (path: string) => void };
+    KeepSupabase: typeof supabase | null;
+    KeepHarvestConfig: {
+      functionUrl: string;
+      anonKey: string;
+      localUrl: string;
+    };
   }
 }
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const supabaseAnon = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  import.meta.env.VITE_SUPABASE_ANON_KEY) as string | undefined;
+
+window.KeepSupabase = supabase;
+window.KeepHarvestConfig = {
+  functionUrl: supabaseUrl
+    ? `${String(supabaseUrl).replace(/\/$/, "")}/functions/v1/keep-harvest`
+    : "",
+  anonKey: supabaseAnon || "",
+  localUrl: "http://127.0.0.1:8787/harvest",
+};
 
 const missing = "O banco deste projeto ainda não está conectado.";
 

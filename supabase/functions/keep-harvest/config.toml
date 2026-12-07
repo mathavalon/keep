@@ -1,0 +1,2 @@
+# Public crawl of customer sites — JWT optional (anon key still sent by client).
+verify_jwt = false
