@@ -79,7 +79,8 @@
       ratio: '16:9',
       palette: NORDWERK_PALETTE
     }),
-    templateId: 'digest'
+      templateId: 'digest',
+      languages: Object.freeze(['pt-BR', 'en-US', 'es-ES'])
   });
 
   const SEED_BY_WORKSPACE = Object.freeze({
@@ -106,7 +107,8 @@
         ratio: '16:9',
         palette: HELIORA_PALETTE
       }),
-      templateId: 'editorial'
+      templateId: 'editorial',
+      languages: Object.freeze(['pt-BR'])
     }),
     Avalon: Object.freeze({
       voice: Object.freeze({
@@ -130,7 +132,8 @@
         ratio: '16:9',
         palette: AVALON_PALETTE
       }),
-      templateId: 'editorial'
+      templateId: 'editorial',
+      languages: Object.freeze(['pt-BR', 'en-GB'])
     })
   });
 
@@ -186,7 +189,12 @@
           palette: palette
         };
       }()),
-      templateId: templateId(source.templateId || seed.templateId)
+      templateId: templateId(source.templateId || seed.templateId),
+      languages: (function () {
+        const seedLangs = seed.languages && seed.languages.slice ? seed.languages.slice() : ['pt-BR'];
+        const fromSource = stringList(source.languages, []);
+        return fromSource.length ? fromSource : seedLangs.slice();
+      }())
     };
   }
 

@@ -164,7 +164,7 @@ def build_from_kb_brand(brand: dict) -> dict:
         )
 
     prompts = []
-    engines = ["ChatGPT", "Perplexity", "Gemini"]
+    engines = ["ChatGPT", "Perplexity", "Gemini", "Claude", "Copilot"]
     for i, item in enumerate(brand.get("ai_prompts") or []):
         label, _ = clean_pillar(item.get("pillar") or "")
         prompts.append(
@@ -266,7 +266,7 @@ def build_avalon(raw: dict) -> dict:
         )
 
     prompts = []
-    engines = ["ChatGPT", "Perplexity", "Gemini"]
+    engines = ["ChatGPT", "Perplexity", "Gemini", "Claude", "Copilot"]
     for i, p in enumerate(raw.get("prompts") or []):
         label, _ = clean_pillar(p.get("pillar") or "")
         prompts.append(

@@ -4,7 +4,7 @@
   var STORAGE_KEY = 'keep-ui-v1';
   var ADAPTERS = {
     wordpress: {
-      label: 'WordPress',
+      label: 'WordPress (CMS)',
       endpointHint: 'https://seusite.com/wp-json/keep/v1/publish',
       validate: function (endpoint) {
         return endpoint.pathname.replace(/\/+$/, '') === '/wp-json/keep/v1/publish'
@@ -19,24 +19,24 @@
       ]
     },
     'static-html': {
-      label: 'HTML estático',
+      label: 'HTML estático (sem CMS)',
       endpointHint: 'https://api.seusite.com/keep/publish',
       validate: function () { return ''; },
       guide: [
-        'Crie um receptor HTTPS (Worker, função serverless ou API pequena).',
-        'O receptor valida o cabeçalho X-Keep-Site-Key e o payload JSON do Keep.',
-        'Grave o HTML (ou enfileire) e dispare o build do site.',
+        'Para sites sem WordPress/CMS: um receptor HTTPS (Worker, função ou API pequena).',
+        'O receptor valida o cabeçalho X-Keep-Site-Key e o JSON do Keep.',
+        'Ele grava o HTML limpo e dispara o build/publicação do site estático.',
         'Responda com { ok, url, remoteId } e trate idempotencyKey para não duplicar.'
       ]
     },
     custom: {
-      label: 'HTTP customizado',
+      label: 'HTTP customizado (sua API)',
       endpointHint: 'https://api.seusite.com/cms/keep-publish',
       validate: function () { return ''; },
       guide: [
-        'Exponha um endpoint HTTPS no CMS ou middleware da marca.',
+        'Quando você já tem CMS ou middleware próprio: exponha um endpoint HTTPS.',
         'Receba POST JSON com X-Keep-Site-Key e o contrato Keep (v, slug, title, html…).',
-        'Traduza draft/publish e os campos para o formato interno do CMS.',
+        'Traduza draft/publish e os campos para o formato interno do seu sistema.',
         'Devolva { ok, url, remoteId } sem mudar o contrato do Keep.'
       ]
     }
@@ -351,7 +351,7 @@
     var endpointValue = config.endpoint || (ADAPTERS[config.stack] && ADAPTERS[config.stack].endpointHint) || '';
     var statusCopy = {
       connected: 'Conectado e pronto para publicar',
-      pending: 'Preencha os dados e teste a conexão',
+      pending: 'Preencha endpoint e chave para conectar',
       error: 'Revise endpoint, chave ou CORS no site'
     };
     var startStep = saved && saved.endpoint && saved.siteKey ? 3 : 1;
@@ -360,13 +360,13 @@
       escapeHtml(key) + '" data-bridge-step="' + startStep + '">' +
       stepDots(startStep) +
       '<div class="keep-bridge-panel" data-bridge-panel="1"' + (startStep === 1 ? '' : ' hidden') + '>' +
-      '<p class="keep-bridge-lead">Passo 1 · Onde o artigo deve chegar?</p>' +
-      '<p>Escolha a stack do site desta marca. O Keep envia o mesmo contrato; o receptor no site faz a adaptação.</p>' +
-      '<label class="field"><span>Stack do site</span><select name="stack" data-keep-bridge-stack>' +
-      option('wordpress', 'WordPress', config.stack) +
-      option('static-html', 'HTML estático', config.stack) +
-      option('custom', 'HTTP customizado', config.stack) +
-      '</select></label>' +
+      '<p class="keep-bridge-lead">Passo 1 · Como o site recebe o artigo?</p>' +
+      '<p>O Keep sempre envia o mesmo pacote. Você escolhe o tipo de receptor no site da marca. Isso não substitui o CMS / Site: lá fica o domínio; aqui fica o caminho de entrega.</p>' +
+      '<label class="field"><span>Tipo de receptor</span><select name="stack" data-keep-bridge-stack>' +
+      option('wordpress', 'WordPress (CMS com plugin Keep)', config.stack) +
+      option('static-html', 'HTML estático (site sem CMS)', config.stack) +
+      option('custom', 'HTTP customizado (sua API ou middleware)', config.stack) +
+      '</select><small>HTML estático e HTTP customizado não são “outro CMS”. São formas de receber o artigo quando o site não usa WordPress ou quando você já tem API própria.</small></label>' +
       '<label class="field"><span>Modo padrão ao publicar</span><select name="mode">' +
       option('draft', 'Salvar como rascunho', config.mode) +
       option('publish', 'Publicar na hora', config.mode) +
@@ -381,11 +381,11 @@
       '</div>' +
       '<div class="keep-bridge-panel" data-bridge-panel="3"' + (startStep === 3 ? '' : ' hidden') + '>' +
       '<p class="keep-bridge-lead">Passo 3 · Conectar</p>' +
-      '<p>Informe o endpoint HTTPS e a chave gerada no site. Depois teste — o Keep fala de verdade com o receptor.</p>' +
+      '<p>Informe o endpoint HTTPS e a chave gerada no site. Ao conectar, o Keep valida a conversa com o receptor.</p>' +
       '<label class="field"><span>Endpoint HTTPS</span><input name="endpoint" type="url" required ' +
       'value="' + escapeHtml(endpointValue) + '" placeholder="' +
       escapeHtml(ADAPTERS[config.stack].endpointHint) + '" data-keep-bridge-endpoint>' +
-      '<small>WordPress: /wp-json/keep/v1/publish. Outras stacks: o URL do seu receptor.</small></label>' +
+      '<small>WordPress: /wp-json/keep/v1/publish. HTML estático ou HTTP customizado: o URL do seu receptor.</small></label>' +
       '<label class="field"><span>Chave do site</span><input name="siteKey" type="password" required ' +
       'value="' + escapeHtml(config.siteKey) + '" autocomplete="off" placeholder="Cole a chave gerada no site">' +
       '<small>Enviada no cabeçalho X-Keep-Site-Key em cada publicação.</small></label>' +
@@ -396,8 +396,6 @@
       '<div class="keep-connector-actions">' +
       '<button class="btn secondary" type="button" data-keep-bridge-back' +
       (startStep === 1 ? ' hidden' : '') + '>Voltar</button>' +
-      '<button class="btn secondary" type="button" data-keep-connector-test' +
-      (startStep === 3 ? '' : ' hidden') + '>Testar conexão</button>' +
       '<button class="btn" type="button" data-keep-bridge-next' +
       (startStep === 3 ? ' hidden' : '') + '>Continuar</button>' +
       '<button class="btn" type="submit" data-keep-bridge-save' +
@@ -422,7 +420,6 @@
     });
     var back = form.querySelector('[data-keep-bridge-back]');
     var next = form.querySelector('[data-keep-bridge-next]');
-    var test = form.querySelector('[data-keep-connector-test]');
     var save = form.querySelector('[data-keep-bridge-save]');
     if (back) {
       if (step === 1) back.setAttribute('hidden', '');
@@ -431,10 +428,6 @@
     if (next) {
       if (step === 3) next.setAttribute('hidden', '');
       else next.removeAttribute('hidden');
-    }
-    if (test) {
-      if (step === 3) test.removeAttribute('hidden');
-      else test.setAttribute('hidden', '');
     }
     if (save) {
       if (step === 3) save.removeAttribute('hidden');

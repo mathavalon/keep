@@ -1,5 +1,6 @@
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import "./keep-superdoc-bridge";
 
 type Credentials = { email: string; password: string };
 type Lead = { name: string; email: string; site: string };

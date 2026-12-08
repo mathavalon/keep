@@ -562,7 +562,7 @@ def build_radar_pack(
         )
 
     prompts = []
-    engines = ["ChatGPT", "Perplexity", "Gemini"]
+    engines = ["ChatGPT", "Perplexity", "Gemini", "Claude", "Copilot"]
     for i, ac in enumerate(autocomplete):
         sug = (ac.get("suggestions") or [ac.get("seed") or ""])[0]
         if not sug:

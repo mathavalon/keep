@@ -466,7 +466,7 @@ function buildRadarPack(args: {
     };
   });
 
-  const engines = ["ChatGPT", "Perplexity", "Gemini"];
+  const engines = ["ChatGPT", "Perplexity", "Gemini", "Claude", "Copilot"];
   const prompts = args.autocomplete.map((ac, i) => {
     const sug = (ac.suggestions[0] || ac.seed || "").toString();
     return {
